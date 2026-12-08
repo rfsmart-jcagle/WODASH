@@ -42,6 +42,7 @@ def _from_iso(value: str | None) -> datetime | None:
 class Store:
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = str(db_path)
+        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:

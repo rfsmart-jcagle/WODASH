@@ -51,6 +51,8 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         cfg = AppConfig()
     if env_user := get_env_value("GITHUB_USER"):
         cfg.github.user = env_user
+    if env_db := get_env_value("WODASH_DB_PATH"):
+        cfg.db_path = env_db
     return cfg
 
 

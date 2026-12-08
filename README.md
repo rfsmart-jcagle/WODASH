@@ -34,6 +34,19 @@ Local work organization dashboard for the ADRIA team. It pulls your active `ADR`
 
 4. Open **http://127.0.0.1:8420** in your browser.
 
+## Docker
+
+You can also run WODASH in Docker without installing `uv` or Node locally:
+
+1. Create `.env` from `.env.example` and fill in `GITHUB_USER`, `JIRA_PERSONAL_EMAIL`, `PERSONAL_JIRA_TOKEN`, **and** `GITHUB_TOKEN` (the container can't read your host `gh` login — run `gh auth token` if you need your token).
+2. Start the container:
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+3. Open **http://127.0.0.1:8420**. Your SQLite database (todos and urgent flags) persists in the `wodash_data` Docker volume.
+
 ## Configuration
 
 - **`.env`** (gitignored): All user-specific settings (`GITHUB_USER`, `JIRA_PERSONAL_EMAIL`, `PERSONAL_JIRA_TOKEN`, and optional `GITHUB_TOKEN`).
