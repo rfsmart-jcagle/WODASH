@@ -85,13 +85,14 @@ export interface PrReviewThread {
   path: string | null;
   line: number | null;
   is_outdated: boolean;
-  comments: { author: string; body: string; created_at: string | null }[];
+  comments: { author: string; body: string; diff_hunk?: string; created_at: string | null }[];
 }
 
 export interface PrActivityItem {
   kind: "thread" | "review" | "comment";
   author: string;
   body: string;
+  diff_hunk?: string;
   created_at: string | null;
   path?: string | null;
   line?: number | null;

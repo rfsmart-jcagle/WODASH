@@ -59,7 +59,6 @@ export function WorkItemCard({
   onEditTodo,
 }: WorkItemCardProps) {
   const isTodo = item.source === "manual_todos";
-  const isPr = item.source === "my_prs" || item.source === "prs_to_review";
   const hasLinks = item.linked_ids.length > 0;
   const points = item.metadata.story_points as number | null | undefined;
   const issueType = item.metadata.issue_type as string | undefined;
@@ -178,7 +177,7 @@ export function WorkItemCard({
             </>
           )}
 
-          {isPr && (
+          {item.source === "prs_to_review" && (
             <>
               {sizeBadge && (
                 <span
@@ -218,7 +217,7 @@ export function WorkItemCard({
                   <IconRobot size={11} /> {copilotThreads}
                 </span>
               )}
-              {item.source === "prs_to_review" && typeof item.metadata.author === "string" && (
+              {typeof item.metadata.author === "string" && (
                 <span className="meta-tag">by {item.metadata.author}</span>
               )}
             </>

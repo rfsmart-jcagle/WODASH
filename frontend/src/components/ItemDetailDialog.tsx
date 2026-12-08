@@ -10,10 +10,12 @@ import {
   IconMessageCircle,
   IconRefresh,
   IconRobot,
-  IconTicket,
+  IconSquareCheck,
   IconX,
 } from "@tabler/icons-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { fetchItemDetail } from "../api";
 import type {
   ItemDetailResponse,
@@ -49,6 +51,17 @@ function formatDate(iso: string | null): string {
   }
 }
 
+function formatAge(iso: string | null): string {
+  if (!iso) return "";
+  const diffMs = Math.max(0, Date.now() - new Date(iso).getTime());
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 48) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
 function isFailingCheck(conclusion: string | null, status: string | null): boolean {
   const c = (conclusion || status || "").toUpperCase();
   return ["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"].includes(c);
@@ -62,6 +75,249 @@ function isPendingCheck(conclusion: string | null, status: string | null): boole
 
 function isCopilot(login: string): boolean {
   return login.toLowerCase().includes("copilot");
+}
+
+function MarkdownBody({ content }: { content: string }) {
+  return (
+    <div className="md-body">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          a: ({ href, children }) => (
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              {children}
+            </a>
+          ),
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
+function DiffHunkBlock({ hunk }: { hunk: string }) {
+  if (!hunk.trim()) return null;
+  const lines = hunk.split("\n");
+  return (
+    <div className="diff-hunk">
+      {lines.map((line, idx) => {
+        let cls = "diff-line";
+        if (line.startsWith("@@")) cls += " diff-hunk-header";
+        else if (line.startsWith("+")) cls += " diff-line-add";
+        else if (line.startsWith("-")) cls += " diff-line-del";
+        return (
+          <div key={idx} className={cls}>
+            {line || " "}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ciFactNode(detail: PrDetail): ReactNode {
+  const failing = detail.checks.filter((c) => isFailingCheck(c.conclusion, c.status)).length;
+  const pending = detail.checks.filter((c) => isPendingCheck(c.conclusion, c.status)).length;
+  const state = (detail.checks_state || "").toUpperCase();
+
+  if (failing > 0 || state === "FAILURE" || state === "ERROR") {
+    return (
+      <span className="fact-pill fact-danger">
+        <IconX size={13} /> {failing > 0 ? `${failing} failing CI` : "CI failing"}
+      </span>
+    );
+  }
+  if (pending > 0 || state === "PENDING" || state === "EXPECTED") {
+    return (
+      <span className="fact-pill fact-warn">
+        <IconClock size={13} /> CI running
+      </span>
+    );
+  }
+  if (state === "SUCCESS" || detail.checks.length > 0) {
+    return (
+      <span className="fact-pill fact-ok">
+        <IconCheck size={13} /> CI passing
+      </span>
+    );
+  }
+  return <span className="fact-pill">No CI</span>;
+}
+
+function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
+  const { item, detail } = data;
+  const facts: ReactNode[] = [];
+
+  if (detail.kind === "pr") {
+    const isMyPr = item.source === "my_prs";
+    const hasConflict = (detail.mergeable || "").toUpperCase() === "CONFLICTING";
+    const unresolvedCount = detail.unresolved_threads.length;
+    const sizeBadge = item.metadata.size_badge as string | undefined;
+    const sizedAdd = (item.metadata.sized_additions as number | undefined) ?? detail.additions;
+    const sizedDel = (item.metadata.sized_deletions as number | undefined) ?? detail.deletions;
+
+    if (isMyPr) {
+      if (detail.is_draft) {
+        // Scenario 1 (draft): show nothing
+        return null;
+      }
+      if (item.lane === "done") {
+        // Scenario 2 (approved): show "Approved!"
+        facts.push(
+          <span key="approved" className="fact-pill fact-ok">
+            <IconCheck size={13} /> Approved!
+          </span>
+        );
+      } else if (item.lane === "waiting") {
+        // Scenario 2 (waiting on review): show nothing
+        return null;
+      } else {
+        // Scenario 1 (ready & needs action): CI, merge conflict, unresolved threads, review requested / not requested
+        facts.push(<span key="ci">{ciFactNode(detail)}</span>);
+        facts.push(
+          <span
+            key="conflict"
+            className={`fact-pill ${hasConflict ? "fact-danger" : "fact-ok"}`}
+          >
+            {hasConflict ? (
+              <>
+                <IconAlertTriangle size={13} /> Merge conflict
+              </>
+            ) : (
+              "No conflicts"
+            )}
+          </span>
+        );
+        facts.push(
+          <span
+            key="threads"
+            className={`fact-pill ${unresolvedCount > 0 ? "fact-warn" : ""}`}
+          >
+            <IconMessageCircle size={13} /> {unresolvedCount} unresolved{" "}
+            {unresolvedCount === 1 ? "thread" : "threads"}
+          </span>
+        );
+        const requested = detail.review_requests.length > 0;
+        facts.push(
+          <span key="req" className={`fact-pill ${requested ? "fact-ok" : "fact-warn"}`}>
+            {requested
+              ? `Review requested (${detail.review_requests.join(", ")})`
+              : "Review not requested"}
+          </span>
+        );
+      }
+    } else if (!detail.my_last_comment_at) {
+      // Scenario 3 (PR to Review, first review): author, size, CI, merge conflict if any, unresolved threads, age
+      facts.push(
+        <span key="author" className="fact-pill">
+          by <strong>{detail.author}</strong>
+        </span>
+      );
+      facts.push(
+        <span key="size" className="fact-pill">
+          {sizeBadge ? `${sizeBadge} · ` : ""}+{sizedAdd}/-{sizedDel}
+        </span>
+      );
+      facts.push(<span key="ci">{ciFactNode(detail)}</span>);
+      if (hasConflict) {
+        facts.push(
+          <span key="conflict" className="fact-pill fact-danger">
+            <IconAlertTriangle size={13} /> Merge conflict
+          </span>
+        );
+      }
+      facts.push(
+        <span key="threads" className="fact-pill">
+          <IconMessageCircle size={13} /> {unresolvedCount} unresolved
+        </span>
+      );
+      if (detail.created_at) {
+        facts.push(
+          <span key="age" className="fact-pill">
+            Opened {formatAge(detail.created_at)}
+          </span>
+        );
+      }
+    } else {
+      // Scenario 4 (PR to Review, re-review / waiting): author, new commits, new replies, CI, merge conflict if any, unresolved threads
+      facts.push(
+        <span key="author" className="fact-pill">
+          by <strong>{detail.author}</strong>
+        </span>
+      );
+      facts.push(
+        <span
+          key="commits"
+          className={`fact-pill ${detail.commits_since_my_comment.length > 0 ? "fact-accent" : ""}`}
+        >
+          <IconGitCommit size={13} /> {detail.commits_since_my_comment.length} new{" "}
+          {detail.commits_since_my_comment.length === 1 ? "commit" : "commits"}
+        </span>
+      );
+      facts.push(
+        <span
+          key="replies"
+          className={`fact-pill ${detail.comments_since_my_comment.length > 0 ? "fact-accent" : ""}`}
+        >
+          <IconMessageCircle size={13} /> {detail.comments_since_my_comment.length} new{" "}
+          {detail.comments_since_my_comment.length === 1 ? "comment" : "comments"}
+        </span>
+      );
+      facts.push(<span key="ci">{ciFactNode(detail)}</span>);
+      if (hasConflict) {
+        facts.push(
+          <span key="conflict" className="fact-pill fact-danger">
+            <IconAlertTriangle size={13} /> Merge conflict
+          </span>
+        );
+      }
+      facts.push(
+        <span key="threads" className="fact-pill">
+          {unresolvedCount} unresolved
+        </span>
+      );
+    }
+  } else if (detail.kind === "jira") {
+    // Scenario 5 (Jira): sprint, epic, points
+    if (detail.sprint) {
+      facts.push(
+        <span key="sprint" className="fact-pill fact-ok">
+          {detail.sprint}
+        </span>
+      );
+    }
+    if (detail.parent) {
+      facts.push(
+        detail.parent.url ? (
+          <a
+            key="epic"
+            className="fact-pill fact-link"
+            href={detail.parent.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Epic: {detail.parent.key}
+            {detail.parent.summary ? ` — ${detail.parent.summary}` : ""}
+          </a>
+        ) : (
+          <span key="epic" className="fact-pill">
+            Epic: {detail.parent.key}
+          </span>
+        )
+      );
+    }
+    if (detail.story_points != null) {
+      facts.push(
+        <span key="points" className="fact-pill">
+          {detail.story_points} sp
+        </span>
+      );
+    }
+  }
+
+  if (facts.length === 0) return null;
+  return <div className="glance-row">{facts}</div>;
 }
 
 function ActivityFeed({
@@ -78,10 +334,10 @@ function ActivityFeed({
   return (
     <div className="comment-list">
       {items.map((a, idx) => (
-        <div key={idx} className="comment-card">
-          <div className="comment-header">
+        <div key={idx} className="gh-comment-card">
+          <div className="gh-comment-header">
             <strong className="author-with-icon">
-              {isCopilot(a.author) ? <IconRobot size={13} /> : <IconMessageCircle size={13} />}
+              {isCopilot(a.author) ? <IconRobot size={14} /> : <IconMessageCircle size={14} />}
               {a.author}
             </strong>
             {a.path && (
@@ -97,7 +353,10 @@ function ActivityFeed({
             )}
             <span className="activity-time">{formatDate(a.created_at)}</span>
           </div>
-          <pre className="detail-pre">{a.body}</pre>
+          {a.diff_hunk && <DiffHunkBlock hunk={a.diff_hunk} />}
+          <div className="gh-comment-body">
+            <MarkdownBody content={a.body} />
+          </div>
         </div>
       ))}
     </div>
@@ -107,10 +366,9 @@ function ActivityFeed({
 function JiraDetailBody({ detail }: { detail: JiraDetail }) {
   return (
     <div className="detail-sections">
-      <div className="detail-block">
-        <h3>Description</h3>
+      <div className="detail-description">
         {detail.description.trim() ? (
-          <pre className="detail-pre">{detail.description}</pre>
+          <MarkdownBody content={detail.description} />
         ) : (
           <p className="detail-muted">No description provided.</p>
         )}
@@ -121,8 +379,7 @@ function JiraDetailBody({ detail }: { detail: JiraDetail }) {
           More details
           <span className="summary-hint">
             {detail.issue_type}
-            {detail.story_points != null ? ` · ${detail.story_points}sp` : ""}
-            {detail.sprint ? ` · ${detail.sprint}` : ""}
+            {detail.priority ? ` · ${detail.priority}` : ""}
             {detail.comments.length > 0 ? ` · ${detail.comments.length} comment(s)` : ""}
           </span>
         </summary>
@@ -132,18 +389,6 @@ function JiraDetailBody({ detail }: { detail: JiraDetail }) {
               <span className="meta-k">Type</span>
               <span className="meta-v">{detail.issue_type}</span>
             </div>
-            {detail.story_points != null && (
-              <div className="meta-kv">
-                <span className="meta-k">Story Points</span>
-                <span className="meta-v">{detail.story_points} sp</span>
-              </div>
-            )}
-            {detail.sprint && (
-              <div className="meta-kv">
-                <span className="meta-k">Sprint</span>
-                <span className="meta-v">{detail.sprint}</span>
-              </div>
-            )}
             {detail.priority && (
               <div className="meta-kv">
                 <span className="meta-k">Priority</span>
@@ -156,22 +401,10 @@ function JiraDetailBody({ detail }: { detail: JiraDetail }) {
                 <span className="meta-v">{detail.reporter}</span>
               </div>
             )}
-            {detail.parent && (
-              <div className="meta-kv meta-kv-wide">
-                <span className="meta-k">Parent Epic</span>
-                {detail.parent.url ? (
-                  <a
-                    className="meta-v detail-link"
-                    href={detail.parent.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {detail.parent.key}
-                    {detail.parent.summary ? ` — ${detail.parent.summary}` : ""}
-                  </a>
-                ) : (
-                  <span className="meta-v">{detail.parent.key}</span>
-                )}
+            {detail.updated_at && (
+              <div className="meta-kv">
+                <span className="meta-k">Updated</span>
+                <span className="meta-v">{formatDate(detail.updated_at)}</span>
               </div>
             )}
           </div>
@@ -191,12 +424,14 @@ function JiraDetailBody({ detail }: { detail: JiraDetail }) {
               <h3>Recent Comments ({detail.comments.length})</h3>
               <div className="comment-list">
                 {detail.comments.map((c, idx) => (
-                  <div key={idx} className="comment-card">
-                    <div className="comment-header">
+                  <div key={idx} className="gh-comment-card">
+                    <div className="gh-comment-header">
                       <strong>{c.author}</strong>
                       <span className="activity-time">{formatDate(c.created_at)}</span>
                     </div>
-                    <pre className="detail-pre">{c.body}</pre>
+                    <div className="gh-comment-body">
+                      <MarkdownBody content={c.body} />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -216,7 +451,16 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
 
   return (
     <div className="detail-sections">
-      {/* Surface failing CI immediately if present */}
+      {/* Clean, unboxed GitHub-style PR description first */}
+      <div className="detail-description">
+        {detail.body.trim() ? (
+          <MarkdownBody content={detail.body} />
+        ) : (
+          <p className="detail-muted">No description provided.</p>
+        )}
+      </div>
+
+      {/* Surface failing CI links directly if red */}
       {failingChecks.length > 0 && (
         <div className="detail-block">
           <h3>Failing CI Checks ({failingChecks.length})</h3>
@@ -238,7 +482,7 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
         </div>
       )}
 
-      {/* Primary time-filtered activity section */}
+      {/* Time-filtered comments / changes right below description */}
       {isMyPr ? (
         <div className="detail-block">
           <h3>
@@ -270,8 +514,7 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
 
           {!detail.my_last_comment_at ? (
             <p className="detail-muted">
-              You haven&apos;t commented on this PR yet — review the description below or open the
-              PR to start your review.
+              You haven&apos;t commented on this PR yet.
             </p>
           ) : (
             <div className="since-block">
@@ -312,16 +555,6 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
         </div>
       )}
 
-      {/* Primary PR Description */}
-      <div className="detail-block">
-        <h3>Description</h3>
-        {detail.body.trim() ? (
-          <pre className="detail-pre">{detail.body}</pre>
-        ) : (
-          <p className="detail-muted">No description provided.</p>
-        )}
-      </div>
-
       {/* Less conspicuous secondary details */}
       <details className="secondary-details">
         <summary>
@@ -346,12 +579,6 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
               <span className="meta-v">
                 <span className="diff-add">+{detail.additions}</span>{" "}
                 <span className="diff-del">-{detail.deletions}</span> · {detail.changed_files} files
-              </span>
-            </div>
-            <div className="meta-kv">
-              <span className="meta-k">Mergeable</span>
-              <span className={`meta-v ${detail.mergeable === "CONFLICTING" ? "text-red" : ""}`}>
-                {detail.mergeable || "Unknown"}
               </span>
             </div>
             <div className="meta-kv meta-kv-wide">
@@ -407,28 +634,24 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
             </div>
           )}
 
-          {failingChecks.length === 0 && pendingChecks.length === 0 && (
-            <p className="detail-ok">
-              <IconCheck size={14} />{" "}
-              {detail.checks.length > 0 ? "All CI checks passing." : "No CI checks reported."}
-            </p>
-          )}
-
           {detail.unresolved_threads.length > 0 && (
             <div className="detail-block">
               <h3>All Unresolved Threads ({detail.unresolved_threads.length})</h3>
               <div className="comment-list">
                 {detail.unresolved_threads.map((th, idx) => (
-                  <div key={idx} className="thread-card">
-                    <div className="thread-header">
-                      <span className="mono">
+                  <div key={idx} className="gh-comment-card">
+                    <div className="gh-comment-header">
+                      <span className="mono activity-loc">
                         {th.path || "General"}
                         {th.line != null ? `:${th.line}` : ""}
                       </span>
                       {th.is_outdated && <span className="meta-tag">outdated</span>}
                     </div>
+                    {th.comments[0]?.diff_hunk && (
+                      <DiffHunkBlock hunk={th.comments[0].diff_hunk} />
+                    )}
                     {th.comments.map((c, cidx) => (
-                      <div key={cidx} className="thread-comment">
+                      <div key={cidx} className="thread-reply">
                         <div className="comment-header">
                           <strong className="author-with-icon">
                             {isCopilot(c.author) ? (
@@ -440,7 +663,7 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
                           </strong>
                           <span className="activity-time">{formatDate(c.created_at)}</span>
                         </div>
-                        <pre className="detail-pre">{c.body}</pre>
+                        <MarkdownBody content={c.body} />
                       </div>
                     ))}
                   </div>
@@ -462,7 +685,7 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
                       </span>
                       <span className="activity-time">{formatDate(r.submitted_at)}</span>
                     </div>
-                    {r.body.trim() && <pre className="detail-pre">{r.body}</pre>}
+                    {r.body.trim() && <MarkdownBody content={r.body} />}
                   </div>
                 ))}
               </div>
@@ -491,10 +714,9 @@ function TodoDetailBody({
 }) {
   return (
     <div className="detail-sections">
-      <div className="detail-block">
-        <h3>Notes</h3>
+      <div className="detail-description">
         {detail.notes.trim() ? (
-          <pre className="detail-pre">{detail.notes}</pre>
+          <MarkdownBody content={detail.notes} />
         ) : (
           <p className="detail-muted">No notes added.</p>
         )}
@@ -617,10 +839,11 @@ export function ItemDetailDialog({
           <div className="detail-title-wrap">
             {item && <ItemIcon item={item} size={20} />}
             <div>
-              <div className="detail-eyebrow">
-                {item?.key && <span className="card-key">{item.key}</span>}
-                {item && <span className="status-badge tone-blue">{item.native_status}</span>}
-              </div>
+              {item?.key && (
+                <div className="detail-eyebrow">
+                  <span className="card-key">{item.key}</span>
+                </div>
+              )}
               <h2>{item?.title || "Loading…"}</h2>
             </div>
           </div>
@@ -654,7 +877,7 @@ export function ItemDetailDialog({
           </div>
         </div>
 
-        {/* Prominent Next Step / Required Action banner */}
+        {/* Next Step / Required Action banner */}
         {item?.next_action && (
           <div className={`next-step-banner ${isActionable ? "next-step-active" : ""}`}>
             <IconArrowRight size={16} stroke={2.4} />
@@ -663,6 +886,9 @@ export function ItemDetailDialog({
           </div>
         )}
 
+        {/* Scenario-specific at-a-glance facts row */}
+        {data && <AtAGlanceRow data={data} />}
+
         {/* Quick Navigation Bar: Jira link + Related PRs on same ticket */}
         {(prDetail?.jira_key || (linkedPrs && linkedPrs.length > 0)) && (
           <div className="related-bar">
@@ -670,10 +896,9 @@ export function ItemDetailDialog({
               <IconLink size={13} /> Links:
             </span>
             <div className="related-chips">
-              {/* Jira link from PR (jump in-app if on dashboard, plus direct Jira tab link) */}
               {prDetail?.jira_key && (
                 <>
-                  {linkedJira ? (
+                  {linkedJira && (
                     <button
                       type="button"
                       className="related-chip"
@@ -684,7 +909,7 @@ export function ItemDetailDialog({
                       <span className="mono">{linkedJira.key}</span>
                       <span className="related-status">{linkedJira.native_status}</span>
                     </button>
-                  ) : null}
+                  )}
                   {prDetail.jira_url && (
                     <a
                       className="related-chip related-chip-ext"
@@ -693,7 +918,7 @@ export function ItemDetailDialog({
                       rel="noopener noreferrer"
                       title={`Open ${prDetail.jira_key} in Jira`}
                     >
-                      <IconTicket size={14} className="icon-jira" />
+                      <IconSquareCheck size={14} className="icon-jira" />
                       <span className="mono">{prDetail.jira_key}</span>
                       <IconExternalLink size={12} />
                     </a>
@@ -701,7 +926,6 @@ export function ItemDetailDialog({
                 </>
               )}
 
-              {/* Linked PRs (other PRs on same Jira ticket, or PRs linked from a Jira ticket) */}
               {linkedPrs?.map((rel) => (
                 <div key={rel.id} className="related-chip-group">
                   <button

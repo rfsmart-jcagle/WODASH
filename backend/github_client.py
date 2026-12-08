@@ -133,6 +133,7 @@ query($owner: String!, $name: String!, $number: Int!) {
             nodes {
               author { login }
               body
+              diffHunk
               createdAt
             }
           }
@@ -472,9 +473,17 @@ async def fetch_pr_detail(
                 continue
             author = (c.get("author") or {}).get("login") or "unknown"
             body = c.get("body") or ""
+            diff_hunk = c.get("diffHunk") or ""
             created_at = c.get("createdAt")
             dt = _parse_iso(created_at)
-            th_comments.append({"author": author, "body": body, "created_at": created_at})
+            th_comments.append(
+                {
+                    "author": author,
+                    "body": body,
+                    "diff_hunk": diff_hunk,
+                    "created_at": created_at,
+                }
+            )
             if dt and author.lower() == me_low:
                 my_timestamps.append(dt)
             elif dt and body.strip():
@@ -483,6 +492,7 @@ async def fetch_pr_detail(
                         "kind": "thread",
                         "author": author,
                         "body": body,
+                        "diff_hunk": diff_hunk,
                         "created_at": created_at,
                         "path": path,
                         "line": line,

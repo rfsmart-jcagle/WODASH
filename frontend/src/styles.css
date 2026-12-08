@@ -1451,3 +1451,239 @@ button.link-chip:hover {
   flex-direction: column;
   gap: 14px;
 }
+
+/* At-a-glance facts row */
+.glance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.fact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.fact-ok {
+  color: var(--green);
+  border-color: rgba(63, 185, 80, 0.35);
+  background: var(--green-soft);
+}
+
+.fact-danger {
+  color: #ff7b72;
+  border-color: rgba(248, 81, 73, 0.45);
+  background: var(--red-soft);
+}
+
+.fact-warn {
+  color: #e3b341;
+  border-color: rgba(210, 153, 34, 0.45);
+  background: var(--amber-soft);
+}
+
+.fact-accent {
+  color: var(--accent);
+  border-color: rgba(88, 166, 255, 0.45);
+  background: var(--accent-soft);
+}
+
+.fact-link {
+  color: var(--accent);
+}
+
+.fact-link:hover {
+  text-decoration: underline;
+}
+
+/* Unboxed GitHub-style description & Markdown */
+.detail-description {
+  padding: 2px 0 8px;
+}
+
+.md-body {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.md-body > *:first-child {
+  margin-top: 0;
+}
+
+.md-body > *:last-child {
+  margin-bottom: 0;
+}
+
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4 {
+  margin: 16px 0 8px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.md-body h1 {
+  font-size: 18px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.md-body h2 {
+  font-size: 16px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.md-body h3 {
+  font-size: 14.5px;
+}
+
+.md-body p {
+  margin: 0 0 10px;
+}
+
+.md-body ul,
+.md-body ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.md-body li {
+  margin: 3px 0;
+}
+
+.md-body a {
+  color: var(--accent);
+}
+
+.md-body a:hover {
+  text-decoration: underline;
+}
+
+.md-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(110, 118, 129, 0.25);
+}
+
+.md-body pre {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.md-body pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.md-body blockquote {
+  margin: 8px 0;
+  padding: 2px 12px;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+}
+
+.md-body table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+.md-body th,
+.md-body td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.md-body th {
+  background: var(--bg);
+}
+
+/* GitHub-style comments & diff hunks */
+.gh-comment-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.gh-comment-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.gh-comment-header strong {
+  color: var(--text);
+}
+
+.gh-comment-body {
+  padding: 10px 12px;
+}
+
+.thread-reply {
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.diff-hunk {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  background: #0b0f14;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  padding: 6px 0;
+}
+
+.diff-line {
+  padding: 0 12px;
+  white-space: pre;
+  color: var(--text-muted);
+}
+
+.diff-hunk-header {
+  color: var(--accent);
+  background: rgba(88, 166, 255, 0.08);
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.diff-line-add {
+  background: rgba(63, 185, 80, 0.14);
+  color: #aff5b4;
+}
+
+.diff-line-del {
+  background: rgba(248, 81, 73, 0.14);
+  color: #ffdcd7;
+}

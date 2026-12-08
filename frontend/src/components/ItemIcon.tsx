@@ -7,7 +7,7 @@ import {
   IconGitMerge,
   IconGitPullRequest,
   IconGitPullRequestDraft,
-  IconTicket,
+  IconSquareCheck,
 } from "@tabler/icons-react";
 import type { Source, WorkItem } from "../types";
 
@@ -19,7 +19,7 @@ interface SourceIconProps {
 export function SourceIcon({ source, size = 16 }: SourceIconProps) {
   switch (source) {
     case "jira":
-      return <IconTicket size={size} stroke={1.9} className="item-icon icon-jira" />;
+      return <IconSquareCheck size={size} stroke={1.9} className="item-icon icon-jira" />;
     case "my_prs":
       return <IconGitPullRequest size={size} stroke={1.9} className="item-icon icon-my-pr" />;
     case "prs_to_review":
@@ -59,8 +59,8 @@ export function ItemIcon({ item, size = 15 }: ItemIconProps) {
       );
     }
     return (
-      <span title={`Jira ${item.metadata.issue_type || "Ticket"}`} className="icon-wrap">
-        <IconTicket size={size} stroke={1.9} className="item-icon icon-jira" />
+      <span title={`Jira ${item.metadata.issue_type || "Task"}`} className="icon-wrap">
+        <IconSquareCheck size={size} stroke={1.9} className="item-icon icon-jira" />
       </span>
     );
   }
