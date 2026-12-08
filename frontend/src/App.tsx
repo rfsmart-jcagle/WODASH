@@ -5,7 +5,6 @@ import {
   deleteTodo,
   fetchSnapshot,
   setItemUrgent,
-  subscribeSnapshots,
   triggerRefresh,
   updateTodo,
 } from "./api";
@@ -39,7 +38,6 @@ const EMPTY_SNAPSHOT: DashboardSnapshot = {
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(EMPTY_SNAPSHOT);
-  const [connected, setConnected] = useState(false);
   const [view, setView] = useState<ViewMode>("column");
   const [startedOnly, setStartedOnly] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<ColumnFilter>("all");
@@ -50,7 +48,7 @@ export default function App() {
 
   useEffect(() => {
     fetchSnapshot().then(setSnapshot).catch(() => {});
-    return subscribeSnapshots(setSnapshot, setConnected);
+    // return subscribeSnapshots(setSnapshot, setConnected);
   }, []);
 
   const focusCount = useMemo(
@@ -141,7 +139,6 @@ export default function App() {
           setTodoModalOpen(true);
         }}
         syncStatus={snapshot.sync_status}
-        connected={connected}
         onRefresh={handleRefresh}
       />
 

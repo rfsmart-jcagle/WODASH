@@ -20,7 +20,6 @@ interface HeaderProps {
   onOpenArchive: () => void;
   onOpenNewTodo: () => void;
   syncStatus: SyncStatus;
-  connected: boolean;
   onRefresh: () => void;
 }
 
@@ -45,7 +44,6 @@ export function Header({
   onOpenArchive,
   onOpenNewTodo,
   syncStatus,
-  connected,
   onRefresh,
 }: HeaderProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());

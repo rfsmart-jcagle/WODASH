@@ -86,31 +86,31 @@ export async function setItemUrgent(
   return res.json();
 }
 
-export function subscribeSnapshots(
-  onSnapshot: (snapshot: DashboardSnapshot) => void,
-  onConnectionChange?: (connected: boolean) => void
-): () => void {
-  const es = new EventSource("/api/events");
+// export function subscribeSnapshots(
+//   onSnapshot: (snapshot: DashboardSnapshot) => void,
+//   onConnectionChange?: (connected: boolean) => void
+// ): () => void {
+//   const es = new EventSource("/api/events");
 
-  es.addEventListener("open", () => {
-    onConnectionChange?.(true);
-  });
+//   es.addEventListener("open", () => {
+//     onConnectionChange?.(true);
+//   });
 
-  es.addEventListener("snapshot", (event) => {
-    try {
-      const parsed: DashboardSnapshot = JSON.parse((event as MessageEvent).data);
-      onSnapshot(parsed);
-      onConnectionChange?.(true);
-    } catch {
-      // ignore malformed event
-    }
-  });
+//   es.addEventListener("snapshot", (event) => {
+//     try {
+//       const parsed: DashboardSnapshot = JSON.parse((event as MessageEvent).data);
+//       onSnapshot(parsed);
+//       onConnectionChange?.(true);
+//     } catch {
+//       // ignore malformed event
+//     }
+//   });
 
-  es.addEventListener("error", () => {
-    onConnectionChange?.(false);
-  });
+//   es.addEventListener("error", () => {
+//     onConnectionChange?.(false);
+//   });
 
-  return () => {
-    es.close();
-  };
-}
+//   return () => {
+//     es.close();
+//   };
+// }
