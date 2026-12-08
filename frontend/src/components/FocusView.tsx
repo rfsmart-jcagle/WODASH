@@ -5,6 +5,7 @@ interface FocusViewProps {
   items: WorkItem[];
   highlightedIds: Set<string>;
   onHoverLinks: (ids: string[]) => void;
+  onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
   onEditTodo: (item: WorkItem) => void;
@@ -21,6 +22,7 @@ export function FocusView({
   items,
   highlightedIds,
   onHoverLinks,
+  onSelectItem,
   onMoveTodo,
   onArchiveTodo,
   onEditTodo,
@@ -61,6 +63,7 @@ export function FocusView({
                 highlighted={highlightedIds.has(item.id)}
                 showSourceTag
                 onHoverLinks={onHoverLinks}
+                onSelectItem={onSelectItem}
               />
             ))}
           </div>
@@ -81,6 +84,7 @@ export function FocusView({
                 highlighted={highlightedIds.has(item.id)}
                 showSourceTag
                 onHoverLinks={onHoverLinks}
+                onSelectItem={onSelectItem}
                 onMoveTodo={onMoveTodo}
                 onArchiveTodo={onArchiveTodo}
                 onEditTodo={onEditTodo}

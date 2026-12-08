@@ -7,6 +7,7 @@ interface GridViewProps {
   startedOnly: boolean;
   highlightedIds: Set<string>;
   onHoverLinks: (ids: string[]) => void;
+  onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
   onEditTodo: (item: WorkItem) => void;
@@ -17,6 +18,7 @@ export function GridView({
   startedOnly,
   highlightedIds,
   onHoverLinks,
+  onSelectItem,
   onMoveTodo,
   onArchiveTodo,
   onEditTodo,
@@ -74,6 +76,7 @@ export function GridView({
                           item={item}
                           highlighted={highlightedIds.has(item.id)}
                           onHoverLinks={onHoverLinks}
+                          onSelectItem={onSelectItem}
                           onMoveTodo={onMoveTodo}
                           onArchiveTodo={onArchiveTodo}
                           onEditTodo={onEditTodo}

@@ -1,4 +1,4 @@
-import type { DashboardSnapshot, Lane, ManualTodo } from "./types";
+import type { DashboardSnapshot, ItemDetailResponse, Lane, ManualTodo } from "./types";
 
 export async function fetchSnapshot(): Promise<DashboardSnapshot> {
   const res = await fetch("/api/snapshot");
@@ -9,6 +9,26 @@ export async function fetchSnapshot(): Promise<DashboardSnapshot> {
 export async function triggerRefresh(): Promise<DashboardSnapshot> {
   const res = await fetch("/api/refresh", { method: "POST" });
   if (!res.ok) throw new Error(`Refresh failed (${res.status})`);
+  return res.json();
+}
+
+export async function fetchItemDetail(
+  itemId: string,
+  fresh = false
+): Promise<ItemDetailResponse> {
+  const encoded = encodeURIComponent(itemId);
+  const query = fresh ? "?fresh=true" : "";
+  const res = await fetch(`/api/items/${encoded}/detail${query}`);
+  if (!res.ok) {
+    let msg = `Failed to load item details (${res.status})`;
+    try {
+      const err = await res.json();
+      if (err.detail) msg = String(err.detail);
+    } catch {
+      // ignore
+    }
+    throw new Error(msg);
+  }
   return res.json();
 }
 

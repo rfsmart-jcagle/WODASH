@@ -15,7 +15,6 @@ from backend.rules import RawJiraIssue
 def _parse_jira_dt(value: str | None) -> datetime | None:
     if not value:
         return None
-    # Jira timestamps look like "2026-12-08T14:22:10.123-0500" or "...Z"
     normalized = value.replace("Z", "+00:00")
     if len(normalized) >= 5 and normalized[-5] in {"+", "-"} and normalized[-3] != ":":
         normalized = normalized[:-2] + ":" + normalized[-2:]
@@ -23,6 +22,15 @@ def _parse_jira_dt(value: str | None) -> datetime | None:
         return datetime.fromisoformat(normalized)
     except ValueError:
         return None
+
+
+def _auth_headers() -> dict[str, str]:
+    email, token = get_jira_credentials()
+    encoded = base64.b64encode(f"{email}:{token}".encode()).decode()
+    return {
+        "Authorization": f"Basic {encoded}",
+        "Accept": "application/json",
+    }
 
 
 def build_active_jql(project: str) -> str:
@@ -68,8 +76,6 @@ async def fetch_jira_issues(
     cfg: JiraConfig,
     client: httpx.AsyncClient,
 ) -> list[RawJiraIssue]:
-    email, token = get_jira_credentials()
-    encoded = base64.b64encode(f"{email}:{token}".encode()).decode()
     url = f"https://api.atlassian.com/ex/jira/{cfg.cloud_id}/rest/api/2/search/jql"
     fields = f"summary,status,issuetype,updated,{cfg.story_points_field},{cfg.sprint_field}"
     response = await client.get(
@@ -79,11 +85,80 @@ async def fetch_jira_issues(
             "maxResults": 100,
             "fields": fields,
         },
-        headers={
-            "Authorization": f"Basic {encoded}",
-            "Accept": "application/json",
-        },
+        headers=_auth_headers(),
         timeout=20.0,
     )
     response.raise_for_status()
     return parse_jira_response(response.json(), cfg)
+
+
+async def fetch_jira_detail(
+    key: str,
+    cfg: JiraConfig,
+    client: httpx.AsyncClient,
+) -> dict[str, Any]:
+    """Fetch full Jira issue details on demand for the Item Detail Dialog."""
+    url = f"https://api.atlassian.com/ex/jira/{cfg.cloud_id}/rest/api/2/issue/{key}"
+    fields = (
+        f"summary,status,issuetype,priority,assignee,reporter,labels,description,"
+        f"comment,parent,created,updated,{cfg.story_points_field},{cfg.sprint_field}"
+    )
+    response = await client.get(
+        url,
+        params={"fields": fields},
+        headers=_auth_headers(),
+        timeout=20.0,
+    )
+    response.raise_for_status()
+    raw = response.json()
+    f = raw.get("fields") or {}
+
+    sprints = f.get(cfg.sprint_field) or []
+    active_sprint = next(
+        (s.get("name") for s in sprints if isinstance(s, dict) and s.get("state") == "active"),
+        None,
+    )
+    if not active_sprint and sprints and isinstance(sprints[-1], dict):
+        active_sprint = sprints[-1].get("name")
+
+    parent = f.get("parent") or {}
+    parent_fields = parent.get("fields") or {}
+
+    raw_comments = (f.get("comment") or {}).get("comments") or []
+    comments = [
+        {
+            "author": (c.get("author") or {}).get("displayName") or "Unknown",
+            "body": c.get("body") or "",
+            "created_at": c.get("created"),
+        }
+        for c in raw_comments[-8:]
+    ]
+    comments.reverse()
+
+    return {
+        "kind": "jira",
+        "key": raw.get("key") or key,
+        "summary": f.get("summary") or key,
+        "status": (f.get("status") or {}).get("name") or "Unknown",
+        "issue_type": (f.get("issuetype") or {}).get("name") or "Task",
+        "priority": (f.get("priority") or {}).get("name"),
+        "story_points": f.get(cfg.story_points_field),
+        "assignee": (f.get("assignee") or {}).get("displayName"),
+        "reporter": (f.get("reporter") or {}).get("displayName"),
+        "labels": f.get("labels") or [],
+        "sprint": active_sprint,
+        "parent": (
+            {
+                "key": parent.get("key"),
+                "summary": parent_fields.get("summary"),
+                "url": f"{cfg.site}/browse/{parent.get('key')}" if parent.get("key") else None,
+            }
+            if parent.get("key")
+            else None
+        ),
+        "description": f.get("description") or "",
+        "comments": comments,
+        "created_at": f.get("created"),
+        "updated_at": f.get("updated"),
+        "url": f"{cfg.site}/browse/{key}",
+    }

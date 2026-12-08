@@ -42,10 +42,18 @@ _Avoid_: Note, reminder, scratch item
 
 ### Views
 
+**Column View**:
+The default 4-column board showing all Sources together across the four Lanes (**Not Started**, **In Progress**, **Waiting / Blocked**, **Done**), with a toggle to hide **Not Started** items.
+_Avoid_: Combined view, kanban
+
 **Grid View**:
-The default 4×4 matrix showing Sources as rows and Lanes as columns, with a toggle to hide **Not Started** items.
+A 4×4 matrix showing Sources as rows and Lanes as columns, with a toggle to hide **Not Started** items.
 _Avoid_: Board, kanban
 
 **Focus View**:
 A flat prioritized list of immediately actionable work: all **In Progress** items plus approved, unmerged **My PRs** (excluding `QA Complete` Jira tickets).
 _Avoid_: Action list, priority view
+
+**Item Detail Dialog**:
+An in-app modal opened by clicking any Work Item that displays its full context, live review/CI/comment details, and clickable cross-reference links to related Work Items without needing to open external browser tabs.
+_Avoid_: Preview popup, inspector

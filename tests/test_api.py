@@ -91,3 +91,22 @@ def test_parallel_refresh_combines_and_links_jira_and_github(tmp_path: Path) -> 
         # Focus view should include the approved PR, not the waiting Jira ticket
         focus = client.get("/api/focus").json()
         assert [item["id"] for item in focus] == ["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]
+
+        # Item detail endpoint returns linked_items and source detail
+        fake_pr_detail = {
+            "kind": "pr",
+            "repo": "RF-SMART-ADRIA/ADRIA-App",
+            "number": 101,
+            "title": "ADR-900: Ship WODASH",
+            "body": "PR description",
+            "checks": [],
+            "unresolved_threads": [],
+            "reviews": [],
+            "comments": [],
+        }
+        with patch("backend.app.fetch_pr_detail", new=AsyncMock(return_value=fake_pr_detail)):
+            detail_resp = client.get("/api/items/my_pr:RF-SMART-ADRIA/ADRIA-App%23101/detail")
+            assert detail_resp.status_code == 200
+            payload = detail_resp.json()
+            assert payload["detail"]["body"] == "PR description"
+            assert [li["id"] for li in payload["linked_items"]] == ["jira:ADR-900"]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -10,6 +11,9 @@ from datetime import datetime
 from backend.models import Lane, Source, WorkItem
 
 ADR_KEY_RE = re.compile(r"\b(ADR-\d+)\b", re.IGNORECASE)
+
+SIZE_EXCLUDE_TESTS = ("tests/", "test/", "test_*.py", "*_test.py", "conftest.py")
+SIZE_EXCLUDE_LOCKS = ("*.lock", "package-lock.json", "yarn.lock", "pnpm-lock.yaml")
 
 
 def extract_jira_key(*texts: str | None) -> str | None:
@@ -26,8 +30,7 @@ def extract_jira_key(*texts: str | None) -> str | None:
 def is_copilot_login(login: str | None) -> bool:
     if not login:
         return False
-    low = login.lower()
-    return "copilot" in low
+    return "copilot" in login.lower()
 
 
 def is_excluded_bot(login: str | None, exclude_logins: Iterable[str]) -> bool:
@@ -41,6 +44,30 @@ def is_excluded_bot(login: str | None, exclude_logins: Iterable[str]) -> bool:
     if low in normalized or low.removesuffix("[bot]") in normalized:
         return True
     return low.endswith("[bot]")
+
+
+def is_size_excluded_file(path: str) -> bool:
+    low = path.lower()
+    basename = low.rsplit("/", 1)[-1]
+    for pat in (*SIZE_EXCLUDE_TESTS, *SIZE_EXCLUDE_LOCKS):
+        if pat.endswith("/"):
+            if low.startswith(pat) or f"/{pat}" in low:
+                return True
+        elif fnmatch.fnmatch(basename, pat) or fnmatch.fnmatch(low, pat):
+            return True
+    return False
+
+
+def compute_pr_size_badge(additions: int, deletions: int) -> str:
+    """S/M/L/XL badge based on max(additions, deletions), matching pr-review-dashboard."""
+    magnitude = max(additions, deletions)
+    if magnitude <= 50:
+        return "S"
+    if magnitude <= 250:
+        return "M"
+    if magnitude <= 1000:
+        return "L"
+    return "XL"
 
 
 # --- Jira classification -----------------------------------------------------
@@ -122,6 +149,13 @@ class RawPullRequest:
     is_draft: bool
     updated_at: datetime
     last_commit_at: datetime | None = None
+    mergeable: str | None = None  # MERGEABLE, CONFLICTING, UNKNOWN
+    checks_state: str | None = None  # SUCCESS, FAILURE, ERROR, PENDING, EXPECTED
+    additions: int = 0
+    deletions: int = 0
+    changed_files: int = 0
+    sized_additions: int | None = None
+    sized_deletions: int | None = None
     assignees: list[str] = field(default_factory=list)
     review_requests: list[str] = field(default_factory=list)
     reviews: list[RawReview] = field(default_factory=list)
@@ -153,18 +187,54 @@ def _latest_human_decisive_reviews(
     return decisive
 
 
-def _count_unresolved_threads(
+def _count_unresolved_threads_split(
     threads: list[RawReviewThread],
     exclude_logins: Iterable[str],
-) -> int:
-    count = 0
+) -> tuple[int, int]:
+    """Return (human_count, copilot_count) of unresolved review threads."""
+    human = 0
+    copilot = 0
     for thread in threads:
         if thread.is_resolved:
             continue
-        if thread.author and is_excluded_bot(thread.author, exclude_logins):
+        if is_copilot_login(thread.author):
+            copilot += 1
+        elif thread.author and is_excluded_bot(thread.author, exclude_logins):
             continue
-        count += 1
-    return count
+        else:
+            human += 1
+    return human, copilot
+
+
+def _common_pr_metadata(
+    pr: RawPullRequest,
+    decisive: dict[str, RawReview],
+    human_threads: int,
+    copilot_threads: int,
+) -> dict[str, object]:
+    sized_add = pr.sized_additions if pr.sized_additions is not None else pr.additions
+    sized_del = pr.sized_deletions if pr.sized_deletions is not None else pr.deletions
+    return {
+        "repo": pr.repo,
+        "repo_short": _short_repo(pr.repo),
+        "number": pr.number,
+        "author": pr.author,
+        "branch": pr.head_ref_name,
+        "is_draft": pr.is_draft,
+        "mergeable": pr.mergeable,
+        "checks_state": pr.checks_state,
+        "additions": pr.additions,
+        "deletions": pr.deletions,
+        "changed_files": pr.changed_files,
+        "sized_additions": sized_add,
+        "sized_deletions": sized_del,
+        "size_badge": compute_pr_size_badge(sized_add, sized_del),
+        "unresolved_threads": human_threads + copilot_threads,
+        "unresolved_human_threads": human_threads,
+        "unresolved_copilot_threads": copilot_threads,
+        "reviewers": {login: rev.state for login, rev in decisive.items()},
+        "approved_by": [login for login, rev in decisive.items() if rev.state == "APPROVED"],
+    }
 
 
 def classify_my_pr(
@@ -177,7 +247,10 @@ def classify_my_pr(
         return None
 
     jira_key = extract_jira_key(pr.head_ref_name, pr.title)
-    unresolved = _count_unresolved_threads(pr.review_threads, exclude_logins)
+    human_threads, copilot_threads = _count_unresolved_threads_split(
+        pr.review_threads, exclude_logins
+    )
+    unresolved = human_threads + copilot_threads
     decisive = _latest_human_decisive_reviews(pr.reviews, pr.author, exclude_logins)
     has_changes_requested = any(r.state == "CHANGES_REQUESTED" for r in decisive.values())
     has_human_approval = (
@@ -189,10 +262,18 @@ def classify_my_pr(
         if not is_excluded_bot(r, exclude_logins) and not is_copilot_login(r)
     ]
     has_pending_review_request = len(pending_reviewers) > 0
+    has_conflict = (pr.mergeable or "").upper() == "CONFLICTING"
+    ci_failing = (pr.checks_state or "").upper() in {"FAILURE", "ERROR"}
 
     if pr.is_draft:
         lane = Lane.IN_PROGRESS
         native_status = "Draft"
+    elif has_conflict:
+        lane = Lane.IN_PROGRESS
+        native_status = "Merge Conflict"
+    elif ci_failing:
+        lane = Lane.IN_PROGRESS
+        native_status = "CI Failing"
     elif unresolved > 0 or has_changes_requested:
         if has_pending_review_request:
             lane = Lane.WAITING
@@ -212,6 +293,9 @@ def classify_my_pr(
         native_status = "Awaiting Review"
 
     repo_short = _short_repo(pr.repo)
+    meta = _common_pr_metadata(pr, decisive, human_threads, copilot_threads)
+    meta["pending_reviewers"] = pending_reviewers
+
     return WorkItem(
         id=f"my_pr:{pr.repo}#{pr.number}",
         source=Source.MY_PRS,
@@ -223,17 +307,7 @@ def classify_my_pr(
         key=f"{repo_short}#{pr.number}",
         jira_key=jira_key,
         updated_at=pr.updated_at,
-        metadata={
-            "repo": pr.repo,
-            "repo_short": repo_short,
-            "number": pr.number,
-            "author": pr.author,
-            "branch": pr.head_ref_name,
-            "is_draft": pr.is_draft,
-            "unresolved_threads": unresolved,
-            "pending_reviewers": pending_reviewers,
-            "approved_by": [k for k, r in decisive.items() if r.state == "APPROVED"],
-        },
+        metadata=meta,
     )
 
 
@@ -306,6 +380,14 @@ def classify_pr_to_review(
 
     repo_short = _short_repo(pr.repo)
     jira_key = extract_jira_key(pr.head_ref_name, pr.title)
+    human_threads, copilot_threads = _count_unresolved_threads_split(
+        pr.review_threads, exclude_logins
+    )
+    meta = _common_pr_metadata(pr, decisive, human_threads, copilot_threads)
+    meta["assigned_to_me"] = assigned_to_me
+    meta["requested_me"] = requested_me
+    meta["assignees"] = pr.assignees
+
     return WorkItem(
         id=f"review_pr:{pr.repo}#{pr.number}",
         source=Source.PRS_TO_REVIEW,
@@ -317,16 +399,7 @@ def classify_pr_to_review(
         key=f"{repo_short}#{pr.number}",
         jira_key=jira_key,
         updated_at=pr.updated_at,
-        metadata={
-            "repo": pr.repo,
-            "repo_short": repo_short,
-            "number": pr.number,
-            "author": pr.author,
-            "branch": pr.head_ref_name,
-            "assigned_to_me": assigned_to_me,
-            "requested_me": requested_me,
-            "assignees": pr.assignees,
-        },
+        metadata=meta,
     )
 
 

@@ -1,16 +1,17 @@
 import {
   IconArchive,
+  IconColumns3,
   IconLayoutGrid,
   IconPlus,
   IconRefresh,
   IconTargetArrow,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import type { SyncStatus } from "../types";
+import type { SyncStatus, ViewMode } from "../types";
 
 interface HeaderProps {
-  view: "grid" | "focus";
-  onChangeView: (view: "grid" | "focus") => void;
+  view: ViewMode;
+  onChangeView: (view: ViewMode) => void;
   startedOnly: boolean;
   onToggleStartedOnly: () => void;
   focusCount: number;
@@ -70,11 +71,19 @@ export function Header({
         <nav className="view-tabs" aria-label="Dashboard views">
           <button
             type="button"
+            className={`tab ${view === "column" ? "active" : ""}`}
+            onClick={() => onChangeView("column")}
+          >
+            <IconColumns3 size={15} stroke={1.9} />
+            Column
+          </button>
+          <button
+            type="button"
             className={`tab ${view === "grid" ? "active" : ""}`}
             onClick={() => onChangeView("grid")}
           >
             <IconLayoutGrid size={15} stroke={1.9} />
-            Grid View
+            Grid
           </button>
           <button
             type="button"
@@ -82,12 +91,12 @@ export function Header({
             onClick={() => onChangeView("focus")}
           >
             <IconTargetArrow size={15} stroke={1.9} />
-            Focus View
+            Focus
             <span className="count-pill">{focusCount}</span>
           </button>
         </nav>
 
-        {view === "grid" && (
+        {(view === "column" || view === "grid") && (
           <label className="toggle-pill" title="Hide Not Started column to focus on active work">
             <input
               type="checkbox"

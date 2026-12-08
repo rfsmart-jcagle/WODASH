@@ -8,11 +8,20 @@ import {
   updateTodo,
 } from "./api";
 import { ArchiveDrawer } from "./components/ArchiveDrawer";
+import { ColumnView } from "./components/ColumnView";
 import { FocusView } from "./components/FocusView";
 import { GridView } from "./components/GridView";
 import { Header } from "./components/Header";
+import { ItemDetailDialog } from "./components/ItemDetailDialog";
 import { TodoModal } from "./components/TodoModal";
-import { isFocusItem, type DashboardSnapshot, type Lane, type WorkItem } from "./types";
+import {
+  isFocusItem,
+  type DashboardSnapshot,
+  type Lane,
+  type Source,
+  type ViewMode,
+  type WorkItem,
+} from "./types";
 
 const EMPTY_SNAPSHOT: DashboardSnapshot = {
   items: [],
@@ -29,9 +38,11 @@ const EMPTY_SNAPSHOT: DashboardSnapshot = {
 export default function App() {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(EMPTY_SNAPSHOT);
   const [connected, setConnected] = useState(false);
-  const [view, setView] = useState<"grid" | "focus">("grid");
+  const [view, setView] = useState<ViewMode>("column");
   const [startedOnly, setStartedOnly] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState<Source | "all">("all");
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(() => new Set());
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<WorkItem | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -136,12 +147,15 @@ export default function App() {
       )}
 
       <main className="main">
-        {view === "grid" ? (
-          <GridView
+        {view === "column" && (
+          <ColumnView
             items={snapshot.items}
             startedOnly={startedOnly}
+            sourceFilter={sourceFilter}
+            onChangeSourceFilter={setSourceFilter}
             highlightedIds={highlightedIds}
             onHoverLinks={handleHoverLinks}
+            onSelectItem={setSelectedItemId}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}
             onEditTodo={(item) => {
@@ -149,11 +163,30 @@ export default function App() {
               setTodoModalOpen(true);
             }}
           />
-        ) : (
+        )}
+
+        {view === "grid" && (
+          <GridView
+            items={snapshot.items}
+            startedOnly={startedOnly}
+            highlightedIds={highlightedIds}
+            onHoverLinks={handleHoverLinks}
+            onSelectItem={setSelectedItemId}
+            onMoveTodo={handleMoveTodo}
+            onArchiveTodo={handleArchiveTodo}
+            onEditTodo={(item) => {
+              setEditingTodo(item);
+              setTodoModalOpen(true);
+            }}
+          />
+        )}
+
+        {view === "focus" && (
           <FocusView
             items={snapshot.items}
             highlightedIds={highlightedIds}
             onHoverLinks={handleHoverLinks}
+            onSelectItem={setSelectedItemId}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}
             onEditTodo={(item) => {
@@ -163,6 +196,18 @@ export default function App() {
           />
         )}
       </main>
+
+      <ItemDetailDialog
+        itemId={selectedItemId}
+        onClose={() => setSelectedItemId(null)}
+        onNavigateItem={setSelectedItemId}
+        onMoveTodo={handleMoveTodo}
+        onArchiveTodo={handleArchiveTodo}
+        onEditTodo={(item) => {
+          setEditingTodo(item);
+          setTodoModalOpen(true);
+        }}
+      />
 
       <TodoModal
         open={todoModalOpen}

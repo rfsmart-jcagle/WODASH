@@ -329,3 +329,43 @@ def test_focus_view_includes_in_progress_and_approved_my_prs_only() -> None:
     assert is_focus_item(jira_qa_complete) is False
     assert is_focus_item(my_pr_approved) is True
     assert is_focus_item(my_pr_waiting) is False
+
+
+def test_my_pr_ci_failing_and_merge_conflict_pull_to_in_progress() -> None:
+    pr_conflict = _make_pr(
+        mergeable="CONFLICTING",
+        reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T1)],
+    )
+    item_conflict = classify_my_pr(pr_conflict, ME, EXCLUDE)
+    assert item_conflict is not None
+    assert item_conflict.lane == Lane.IN_PROGRESS
+    assert item_conflict.native_status == "Merge Conflict"
+
+    pr_ci = _make_pr(
+        checks_state="FAILURE",
+        reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T1)],
+    )
+    item_ci = classify_my_pr(pr_ci, ME, EXCLUDE)
+    assert item_ci is not None
+    assert item_ci.lane == Lane.IN_PROGRESS
+    assert item_ci.native_status == "CI Failing"
+
+
+def test_pr_metadata_splits_human_vs_copilot_threads_and_computes_size() -> None:
+    pr = _make_pr(
+        sized_additions=120,
+        sized_deletions=30,
+        review_threads=[
+            RawReviewThread(is_resolved=False, is_outdated=False, author="rfsmart-jswingle"),
+            RawReviewThread(
+                is_resolved=False, is_outdated=False, author="copilot-pull-request-reviewer"
+            ),
+            RawReviewThread(is_resolved=True, is_outdated=False, author="rfsmart-nlahaise"),
+        ],
+    )
+    item = classify_my_pr(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.metadata["size_badge"] == "M"
+    assert item.metadata["unresolved_human_threads"] == 1
+    assert item.metadata["unresolved_copilot_threads"] == 1
+    assert item.metadata["unresolved_threads"] == 2

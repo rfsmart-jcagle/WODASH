@@ -2,6 +2,8 @@ export type Source = "jira" | "my_prs" | "prs_to_review" | "manual_todos";
 
 export type Lane = "not_started" | "in_progress" | "waiting" | "done";
 
+export type ViewMode = "column" | "grid" | "focus";
+
 export interface WorkItem {
   id: string;
   source: Source;
@@ -49,6 +51,84 @@ export interface DashboardSnapshot {
   items: WorkItem[];
   archived_todos: ManualTodo[];
   sync_status: SyncStatus;
+}
+
+export interface JiraDetail {
+  kind: "jira";
+  key: string;
+  summary: string;
+  status: string;
+  issue_type: string;
+  priority: string | null;
+  story_points: number | null;
+  assignee: string | null;
+  reporter: string | null;
+  labels: string[];
+  sprint: string | null;
+  parent: { key: string; summary: string | null; url: string | null } | null;
+  description: string;
+  comments: { author: string; body: string; created_at: string | null }[];
+  created_at: string | null;
+  updated_at: string | null;
+  url: string;
+}
+
+export interface PrCheck {
+  name: string;
+  status: string | null;
+  conclusion: string | null;
+  url: string | null;
+}
+
+export interface PrReviewThread {
+  path: string | null;
+  line: number | null;
+  is_outdated: boolean;
+  comments: { author: string; body: string; created_at: string | null }[];
+}
+
+export interface PrDetail {
+  kind: "pr";
+  repo: string;
+  number: number;
+  title: string;
+  body: string;
+  url: string;
+  is_draft: boolean;
+  mergeable: string | null;
+  base_ref: string | null;
+  head_ref: string | null;
+  author: string;
+  assignees: string[];
+  review_requests: string[];
+  additions: number;
+  deletions: number;
+  changed_files: number;
+  checks_state: string | null;
+  checks: PrCheck[];
+  unresolved_threads: PrReviewThread[];
+  reviews: { author: string; state: string; body: string; submitted_at: string | null }[];
+  risk_assessment: { heading: string; rules: { id: string; message: string }[] } | null;
+  comments: { author: string; body: string; created_at: string | null }[];
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface TodoDetail {
+  kind: "todo";
+  id: string;
+  title: string;
+  notes: string;
+  url: string | null;
+  lane: Lane;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ItemDetailResponse {
+  item: WorkItem;
+  linked_items: WorkItem[];
+  detail: JiraDetail | PrDetail | TodoDetail;
 }
 
 export const SOURCES: { id: Source; label: string; shortLabel: string }[] = [
