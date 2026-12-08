@@ -1,4 +1,4 @@
-# WODASH
+# WODASH (Work Organization DASHboard)
 
 Local work organization dashboard for the ADRIA team. It pulls your active `ADR` Jira tickets, your open GitHub PRs, teammate PRs to review, and local manual todos into a single view.
 
