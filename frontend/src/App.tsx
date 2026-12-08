@@ -41,7 +41,6 @@ export default function App() {
   const [view, setView] = useState<ViewMode>("column");
   const [startedOnly, setStartedOnly] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<Source | "all">("all");
-  const [highlightedIds, setHighlightedIds] = useState<Set<string>>(() => new Set());
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<WorkItem | null>(null);
@@ -56,10 +55,6 @@ export default function App() {
     () => snapshot.items.filter(isFocusItem).length,
     [snapshot.items]
   );
-
-  const handleHoverLinks = useCallback((ids: string[]) => {
-    setHighlightedIds(new Set(ids));
-  }, []);
 
   const handleRefresh = useCallback(async () => {
     try {
@@ -153,8 +148,6 @@ export default function App() {
             startedOnly={startedOnly}
             sourceFilter={sourceFilter}
             onChangeSourceFilter={setSourceFilter}
-            highlightedIds={highlightedIds}
-            onHoverLinks={handleHoverLinks}
             onSelectItem={setSelectedItemId}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}
@@ -169,8 +162,6 @@ export default function App() {
           <GridView
             items={snapshot.items}
             startedOnly={startedOnly}
-            highlightedIds={highlightedIds}
-            onHoverLinks={handleHoverLinks}
             onSelectItem={setSelectedItemId}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}
@@ -184,8 +175,6 @@ export default function App() {
         {view === "focus" && (
           <FocusView
             items={snapshot.items}
-            highlightedIds={highlightedIds}
-            onHoverLinks={handleHoverLinks}
             onSelectItem={setSelectedItemId}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}

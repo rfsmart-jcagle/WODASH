@@ -1,6 +1,8 @@
 import {
   IconBolt,
   IconBookmark,
+  IconBrandGithub,
+  IconBrandJira,
   IconBug,
   IconChecklist,
   IconEye,
@@ -10,6 +12,50 @@ import {
   IconSquareCheck,
 } from "@tabler/icons-react";
 import type { Source, WorkItem } from "../types";
+
+interface PlatformBrandIconProps {
+  source?: Source;
+  url?: string | null;
+  size?: number;
+  className?: string;
+}
+
+export function PlatformBrandIcon({
+  source,
+  url,
+  size = 14,
+  className = "",
+}: PlatformBrandIconProps) {
+  const lowerUrl = (url || "").toLowerCase();
+  const isJira =
+    source === "jira" ||
+    lowerUrl.includes("atlassian.net") ||
+    lowerUrl.includes("/browse/");
+  const isGithub =
+    source === "my_prs" ||
+    source === "prs_to_review" ||
+    lowerUrl.includes("github.com");
+
+  if (isJira) {
+    return (
+      <IconBrandJira
+        size={size}
+        stroke={1.9}
+        className={`item-icon ${className}`.trim()}
+      />
+    );
+  }
+  if (isGithub) {
+    return (
+      <IconBrandGithub
+        size={size}
+        stroke={1.9}
+        className={`item-icon ${className}`.trim()}
+      />
+    );
+  }
+  return null;
+}
 
 interface SourceIconProps {
   source: Source;

@@ -1,4 +1,6 @@
+import { IconExternalLink } from "@tabler/icons-react";
 import type { ManualTodo } from "../types";
+import { PlatformBrandIcon } from "./ItemIcon";
 
 interface ArchiveDrawerProps {
   open: boolean;
@@ -35,8 +37,15 @@ export function ArchiveDrawer({
               <div key={todo.id} className="archive-item">
                 <div className="archive-main">
                   {todo.url ? (
-                    <a href={todo.url} target="_blank" rel="noopener noreferrer">
+                    <a
+                      className="archive-title inline-ext-link"
+                      href={todo.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <PlatformBrandIcon url={todo.url} size={13} />
                       {todo.title}
+                      <IconExternalLink size={12} />
                     </a>
                   ) : (
                     <span className="archive-title">{todo.title}</span>

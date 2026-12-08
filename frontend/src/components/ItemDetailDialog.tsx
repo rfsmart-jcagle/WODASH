@@ -8,7 +8,6 @@ import {
   IconMessageCircle,
   IconRefresh,
   IconRobot,
-  IconSquareCheck,
   IconX,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -26,7 +25,7 @@ import type {
   TodoDetail,
   WorkItem,
 } from "../types";
-import { ItemIcon } from "./ItemIcon";
+import { ItemIcon, PlatformBrandIcon } from "./ItemIcon";
 
 interface ItemDetailDialogProps {
   itemId: string | null;
@@ -87,6 +86,27 @@ function openCommentsLabel(count: number): string {
   return `${count} open ${count === 1 ? "comment" : "comments"}`;
 }
 
+function itemEyebrowLabel(item: WorkItem, detail?: ItemDetailResponse["detail"]): string {
+  let prefix: string;
+  if (item.source === "jira") {
+    const rawType =
+      (detail?.kind === "jira" ? detail.issue_type : undefined) ||
+      (item.metadata.issue_type as string | undefined) ||
+      "task";
+    prefix = `Jira ${rawType.toLowerCase()}`;
+  } else if (item.source === "my_prs") {
+    const isDraft =
+      (detail?.kind === "pr" ? detail.is_draft : undefined) ??
+      Boolean(item.metadata.is_draft);
+    prefix = isDraft ? "My draft PR" : "My PR";
+  } else if (item.source === "prs_to_review") {
+    prefix = "PR to review";
+  } else {
+    prefix = "Todo";
+  }
+  return item.key ? `${prefix}: ${item.key}` : prefix;
+}
+
 function MarkdownBody({ content }: { content: string }) {
   return (
     <div className="md-body">
@@ -132,12 +152,14 @@ function CommitLine({ commit }: { commit: PrCommitSummary }) {
       <IconGitCommit size={14} className="timeline-commit-icon" />
       {commit.url ? (
         <a
-          className="mono detail-link"
+          className="mono detail-link inline-ext-link"
           href={commit.url}
           target="_blank"
           rel="noopener noreferrer"
         >
+          <PlatformBrandIcon url={commit.url} size={13} />
           {commit.sha}
+          <IconExternalLink size={11} />
         </a>
       ) : (
         <span className="mono">{commit.sha}</span>
@@ -300,13 +322,15 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
         detail.parent.url ? (
           <a
             key="epic"
-            className="fact-text detail-link"
+            className="fact-text detail-link inline-ext-link"
             href={detail.parent.url}
             target="_blank"
             rel="noopener noreferrer"
           >
+            <PlatformBrandIcon source="jira" url={detail.parent.url} size={13} className="icon-jira" />
             Epic: {detail.parent.key}
             {detail.parent.summary ? ` — ${detail.parent.summary}` : ""}
+            <IconExternalLink size={11} />
           </a>
         ) : (
           <span key="epic" className="fact-text">
@@ -580,8 +604,15 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
               <div key={idx} className="check-row check-fail">
                 <IconX size={14} />
                 {c.url ? (
-                  <a href={c.url} target="_blank" rel="noopener noreferrer">
+                  <a
+                    className="inline-ext-link"
+                    href={c.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <PlatformBrandIcon url={c.url} size={13} />
                     {c.name}
+                    <IconExternalLink size={11} />
                   </a>
                 ) : (
                   <span>{c.name}</span>
@@ -871,9 +902,11 @@ export function ItemDetailDialog({
           <div className="detail-title-wrap">
             {item && <ItemIcon item={item} size={20} />}
             <div>
-              {item?.key && (
+              {item && (
                 <div className="detail-eyebrow">
-                  <span className="card-key">{item.key}</span>
+                  <span className="detail-eyebrow-label">
+                    {itemEyebrowLabel(item, data?.detail)}
+                  </span>
                 </div>
               )}
               <h2>{item?.title || "Loading…"}</h2>
@@ -899,8 +932,9 @@ export function ItemDetailDialog({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <IconExternalLink size={14} />
+                <PlatformBrandIcon source={item.source} url={item.url} size={15} />
                 {externalLabel}
+                <IconExternalLink size={13} />
               </a>
             )}
             <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
@@ -928,30 +962,45 @@ export function ItemDetailDialog({
               <div className="related-group">
                 <span className="related-label">Jira:</span>
                 <div className="related-chips">
-                  {linkedJira && (
-                    <button
-                      type="button"
-                      className="related-chip"
-                      onClick={() => onNavigateItem(linkedJira.id)}
-                      title="View Jira ticket in WODASH"
-                    >
-                      <ItemIcon item={linkedJira} size={14} />
-                      <span className="mono">{linkedJira.key}</span>
-                      <span className="related-status">{linkedJira.native_status}</span>
-                    </button>
-                  )}
-                  {prDetail.jira_url && (
-                    <a
-                      className="related-chip related-chip-ext"
-                      href={prDetail.jira_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={`Open ${prDetail.jira_key} in Jira`}
-                    >
-                      <IconSquareCheck size={14} className="icon-jira" />
-                      <span className="mono">{prDetail.jira_key}</span>
-                      <IconExternalLink size={12} />
-                    </a>
+                  {linkedJira ? (
+                    <div className="related-chip-group">
+                      <button
+                        type="button"
+                        className="related-chip"
+                        onClick={() => onNavigateItem(linkedJira.id)}
+                        title="View Jira ticket in WODASH"
+                      >
+                        <ItemIcon item={linkedJira} size={14} />
+                        <span className="mono">{linkedJira.key}</span>
+                        <span className="related-status">{linkedJira.native_status}</span>
+                      </button>
+                      {(prDetail.jira_url || linkedJira.url) && (
+                        <a
+                          className="related-chip-open"
+                          href={prDetail.jira_url || linkedJira.url || undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`Open ${linkedJira.key || prDetail.jira_key} in Jira`}
+                        >
+                          <PlatformBrandIcon source="jira" size={13} />
+                          <IconExternalLink size={11} />
+                        </a>
+                      )}
+                    </div>
+                  ) : (
+                    prDetail.jira_url && (
+                      <a
+                        className="related-chip related-chip-ext"
+                        href={prDetail.jira_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Open ${prDetail.jira_key} in Jira`}
+                      >
+                        <PlatformBrandIcon source="jira" size={14} className="icon-jira" />
+                        <span className="mono">{prDetail.jira_key}</span>
+                        <IconExternalLink size={12} />
+                      </a>
+                    )
                   )}
                 </div>
               </div>
@@ -983,7 +1032,8 @@ export function ItemDetailDialog({
                           rel="noopener noreferrer"
                           title={`Open ${rel.key} on GitHub`}
                         >
-                          <IconExternalLink size={12} />
+                          <PlatformBrandIcon source={rel.source} url={rel.url} size={13} />
+                          <IconExternalLink size={11} />
                         </a>
                       )}
                     </div>

@@ -5,8 +5,6 @@ import { WorkItemCard } from "./WorkItemCard";
 interface GridViewProps {
   items: WorkItem[];
   startedOnly: boolean;
-  highlightedIds: Set<string>;
-  onHoverLinks: (ids: string[]) => void;
   onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
@@ -16,8 +14,6 @@ interface GridViewProps {
 export function GridView({
   items,
   startedOnly,
-  highlightedIds,
-  onHoverLinks,
   onSelectItem,
   onMoveTodo,
   onArchiveTodo,
@@ -74,8 +70,6 @@ export function GridView({
                         <WorkItemCard
                           key={item.id}
                           item={item}
-                          highlighted={highlightedIds.has(item.id)}
-                          onHoverLinks={onHoverLinks}
                           onSelectItem={onSelectItem}
                           onMoveTodo={onMoveTodo}
                           onArchiveTodo={onArchiveTodo}

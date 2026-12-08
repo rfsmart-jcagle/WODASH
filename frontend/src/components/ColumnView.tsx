@@ -7,8 +7,6 @@ interface ColumnViewProps {
   startedOnly: boolean;
   sourceFilter: Source | "all";
   onChangeSourceFilter: (source: Source | "all") => void;
-  highlightedIds: Set<string>;
-  onHoverLinks: (ids: string[]) => void;
   onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
@@ -35,8 +33,6 @@ export function ColumnView({
   startedOnly,
   sourceFilter,
   onChangeSourceFilter,
-  highlightedIds,
-  onHoverLinks,
   onSelectItem,
   onMoveTodo,
   onArchiveTodo,
@@ -106,7 +102,7 @@ export function ColumnView({
           })}
         </div>
         <span className="filter-summary">
-          Showing {visibleCount} {visibleCount === 1 ? "item" : "items"} · Click any card for details
+          Showing {visibleCount} {visibleCount === 1 ? "item" : "items"}
         </span>
       </div>
 
@@ -140,9 +136,7 @@ export function ColumnView({
                     <WorkItemCard
                       key={item.id}
                       item={item}
-                      highlighted={highlightedIds.has(item.id)}
-                      showSourceTag
-                      onHoverLinks={onHoverLinks}
+                      showLinkedJira={false}
                       onSelectItem={onSelectItem}
                       onMoveTodo={onMoveTodo}
                       onArchiveTodo={onArchiveTodo}

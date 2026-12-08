@@ -3,8 +3,6 @@ import { WorkItemCard } from "./WorkItemCard";
 
 interface FocusViewProps {
   items: WorkItem[];
-  highlightedIds: Set<string>;
-  onHoverLinks: (ids: string[]) => void;
   onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
@@ -20,8 +18,6 @@ const SOURCE_PRIORITY: Record<Source, number> = {
 
 export function FocusView({
   items,
-  highlightedIds,
-  onHoverLinks,
   onSelectItem,
   onMoveTodo,
   onArchiveTodo,
@@ -60,9 +56,7 @@ export function FocusView({
               <WorkItemCard
                 key={item.id}
                 item={item}
-                highlighted={highlightedIds.has(item.id)}
                 showSourceTag
-                onHoverLinks={onHoverLinks}
                 onSelectItem={onSelectItem}
               />
             ))}
@@ -81,9 +75,7 @@ export function FocusView({
               <WorkItemCard
                 key={item.id}
                 item={item}
-                highlighted={highlightedIds.has(item.id)}
                 showSourceTag
-                onHoverLinks={onHoverLinks}
                 onSelectItem={onSelectItem}
                 onMoveTodo={onMoveTodo}
                 onArchiveTodo={onArchiveTodo}

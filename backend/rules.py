@@ -279,7 +279,7 @@ def classify_my_pr(
     if pr.is_draft:
         lane = Lane.IN_PROGRESS
         native_status = "Draft"
-        next_action = "Finish draft & mark ready for review"
+        next_action = "Keep working on this PR"
     elif has_conflict:
         lane = Lane.IN_PROGRESS
         native_status = "Merge Conflict"
@@ -287,21 +287,21 @@ def classify_my_pr(
     elif ci_failing:
         lane = Lane.IN_PROGRESS
         native_status = "CI Failing"
-        next_action = "Fix failing CI checks"
+        next_action = "Fix CI issues"
     elif unresolved > 0 or has_changes_requested:
         if has_pending_review_request:
             lane = Lane.WAITING
             native_status = "Re-review Requested"
-            next_action = "Waiting on re-review"
+            next_action = "Wait on re-review"
         else:
             lane = Lane.IN_PROGRESS
             if has_changes_requested:
                 native_status = "Changes Requested"
-                next_action = "Address review feedback & re-request review"
+                next_action = "Respond to requested changes"
             else:
                 noun = "Open Comment" if unresolved == 1 else "Open Comments"
                 native_status = f"{unresolved} {noun}"
-                next_action = "Respond to open comments & re-request review"
+                next_action = "Respond to open comments"
     elif has_human_approval:
         lane = Lane.DONE
         native_status = "Approved"
@@ -309,7 +309,7 @@ def classify_my_pr(
     else:
         lane = Lane.WAITING
         native_status = "Awaiting Review"
-        next_action = "Waiting on reviewer"
+        next_action = "Wait for review"
 
     repo_short = _short_repo(pr.repo)
     meta = _common_pr_metadata(pr, decisive, human_threads, copilot_threads)

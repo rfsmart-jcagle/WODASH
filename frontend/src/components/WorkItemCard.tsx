@@ -9,13 +9,12 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import type { Lane, WorkItem } from "../types";
-import { ItemIcon } from "./ItemIcon";
+import { ItemIcon, PlatformBrandIcon } from "./ItemIcon";
 
 interface WorkItemCardProps {
   item: WorkItem;
-  highlighted: boolean;
   showSourceTag?: boolean;
-  onHoverLinks: (ids: string[]) => void;
+  showLinkedJira?: boolean;
   onSelectItem: (id: string) => void;
   onMoveTodo?: (id: string, lane: Lane) => void;
   onArchiveTodo?: (id: string) => void;
@@ -49,9 +48,8 @@ function badgeTone(item: WorkItem): string {
 
 export function WorkItemCard({
   item,
-  highlighted,
   showSourceTag = false,
-  onHoverLinks,
+  showLinkedJira = true,
   onSelectItem,
   onMoveTodo,
   onArchiveTodo,
@@ -71,26 +69,10 @@ export function WorkItemCard({
   const humanThreads = (item.metadata.unresolved_human_threads as number | undefined) ?? 0;
   const copilotThreads = (item.metadata.unresolved_copilot_threads as number | undefined) ?? 0;
 
-  const handleMouseEnter = () => {
-    if (hasLinks) {
-      onHoverLinks([item.id, ...item.linked_ids]);
-    }
-  };
-
-  const handleMouseLeave = () => {
-    if (hasLinks) {
-      onHoverLinks([]);
-    }
-  };
-
   return (
     <article
-      className={`card card-clickable ${highlighted ? "card-highlighted" : ""} ${
-        isTodo ? "card-todo" : ""
-      }`}
+      className={`card card-clickable ${isTodo ? "card-todo" : ""}`}
       onClick={() => onSelectItem(item.id)}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
     >
       <div className="card-top">
         <div className="card-meta">
@@ -101,7 +83,7 @@ export function WorkItemCard({
             </span>
           )}
           {item.key && <span className="card-key">{item.key}</span>}
-          {item.jira_key && item.source !== "jira" && (
+          {showLinkedJira && item.jira_key && item.source !== "jira" && (
             <button
               type="button"
               className={`link-chip ${hasLinks ? "link-chip-active" : ""}`}
@@ -148,7 +130,8 @@ export function WorkItemCard({
               title="Open in new tab"
               onClick={(e) => e.stopPropagation()}
             >
-              <IconExternalLink size={13} stroke={1.9} />
+              <PlatformBrandIcon source={item.source} url={item.url} size={13} />
+              <IconExternalLink size={12} stroke={1.9} />
             </a>
           )}
         </div>
