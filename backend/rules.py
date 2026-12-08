@@ -402,11 +402,11 @@ def classify_pr_to_review(
         if requested_me or author_pushed_since_review:
             lane = Lane.IN_PROGRESS
             native_status = "Changes Made"
-            next_action = "Re-review new changes & approve"
+            next_action = "Re-review new changes"
         else:
             lane = Lane.WAITING
             native_status = "Awaiting Changes"
-            next_action = "Waiting on author response"
+            next_action = "Wait for author response"
     # Rule 3: Self-assigned -> actively reviewing
     elif assigned_to_me:
         lane = Lane.IN_PROGRESS

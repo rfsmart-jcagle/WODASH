@@ -312,44 +312,6 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
         </span>
       );
     }
-  } else if (detail.kind === "jira") {
-    if (detail.sprint) {
-      facts.push(
-        <span key="sprint" className="fact-text fact-text-ok">
-          {detail.sprint}
-        </span>
-      );
-    }
-    if (detail.parent) {
-      facts.push(
-        detail.parent.url ? (
-          <a
-            key="epic"
-            className="fact-text detail-link inline-ext-link"
-            href={detail.parent.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <PlatformBrandIcon source="jira" url={detail.parent.url} size={13} className="icon-jira" />
-            Epic: {detail.parent.key}
-            {detail.parent.summary ? ` — ${detail.parent.summary}` : ""}
-            <IconExternalLink size={11} />
-          </a>
-        ) : (
-          <span key="epic" className="fact-text">
-            Epic: {detail.parent.key}
-          </span>
-        )
-      );
-    }
-    if (detail.story_points != null) {
-      facts.push(
-        <span key="points" className="fact-text">
-          {detail.story_points}{" "}
-          {detail.story_points === 1 ? "story point" : "story points"}
-        </span>
-      );
-    }
   }
 
   if (facts.length === 0) return null;
@@ -530,6 +492,51 @@ function JiraDetailBody({ detail }: { detail: JiraDetail }) {
               <span className="meta-k">Type</span>
               <span className="meta-v">{detail.issue_type}</span>
             </div>
+            {detail.sprint && (
+              <div className="meta-kv">
+                <span className="meta-k">Sprint</span>
+                <span className="meta-v fact-text-ok">{detail.sprint}</span>
+              </div>
+            )}
+            {detail.story_points != null && (
+              <div className="meta-kv">
+                <span className="meta-k">Story Points</span>
+                <span className="meta-v">
+                  {detail.story_points}{" "}
+                  {detail.story_points === 1 ? "story point" : "story points"}
+                </span>
+              </div>
+            )}
+            {detail.parent && (
+              <div className="meta-kv meta-kv-wide">
+                <span className="meta-k">Epic</span>
+                <span className="meta-v">
+                  {detail.parent.url ? (
+                    <a
+                      className="detail-link inline-ext-link"
+                      href={detail.parent.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <PlatformBrandIcon
+                        source="jira"
+                        url={detail.parent.url}
+                        size={13}
+                        className="icon-jira"
+                      />
+                      {detail.parent.key}
+                      {detail.parent.summary ? ` — ${detail.parent.summary}` : ""}
+                      <IconExternalLink size={11} />
+                    </a>
+                  ) : (
+                    <>
+                      {detail.parent.key}
+                      {detail.parent.summary ? ` — ${detail.parent.summary}` : ""}
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
             {detail.priority && (
               <div className="meta-kv">
                 <span className="meta-k">Priority</span>

@@ -157,42 +157,52 @@ export function WorkItemCard({
 
           {item.source === "prs_to_review" && (
             <>
-              {sizeBadge && (
-                <span
-                  className={`meta-tag size-badge size-${sizeBadge.toLowerCase()}`}
-                  title={`+${sizedAdd} / -${sizedDel} (excluding tests & lockfiles)`}
-                >
-                  {sizeBadge}
-                </span>
+              {item.lane === "not_started" && (
+                <>
+                  {sizeBadge && (
+                    <span
+                      className={`meta-tag size-badge size-${sizeBadge.toLowerCase()}`}
+                      title={`+${sizedAdd} / -${sizedDel} (excluding tests & lockfiles)`}
+                    >
+                      {sizeBadge}
+                    </span>
+                  )}
+                  {checksState === "SUCCESS" && (
+                    <span className="meta-tag ok-tag" title="CI checks passing">
+                      <IconCheck size={11} /> CI
+                    </span>
+                  )}
+                  {(checksState === "FAILURE" || checksState === "ERROR") && (
+                    <span className="meta-tag danger-tag" title="CI checks failing">
+                      <IconX size={11} /> CI
+                    </span>
+                  )}
+                  {(checksState === "PENDING" || checksState === "EXPECTED") && (
+                    <span className="meta-tag warn-tag" title="CI checks running">
+                      <IconClock size={11} /> CI
+                    </span>
+                  )}
+                  {humanThreads > 0 && (
+                    <span
+                      className="meta-tag warn-tag"
+                      title={`${humanThreads} unresolved human thread(s)`}
+                    >
+                      <IconMessageCircle size={11} /> {humanThreads}
+                    </span>
+                  )}
+                  {copilotThreads > 0 && (
+                    <span
+                      className="meta-tag copilot-tag"
+                      title={`${copilotThreads} unresolved Copilot thread(s)`}
+                    >
+                      <IconRobot size={11} /> {copilotThreads}
+                    </span>
+                  )}
+                </>
               )}
               {mergeable === "CONFLICTING" && (
                 <span className="meta-tag danger-tag" title="Merge conflict">
                   <IconAlertTriangle size={11} /> Conflict
-                </span>
-              )}
-              {checksState === "SUCCESS" && (
-                <span className="meta-tag ok-tag" title="CI checks passing">
-                  <IconCheck size={11} /> CI
-                </span>
-              )}
-              {(checksState === "FAILURE" || checksState === "ERROR") && (
-                <span className="meta-tag danger-tag" title="CI checks failing">
-                  <IconX size={11} /> CI
-                </span>
-              )}
-              {(checksState === "PENDING" || checksState === "EXPECTED") && (
-                <span className="meta-tag warn-tag" title="CI checks running">
-                  <IconClock size={11} /> CI
-                </span>
-              )}
-              {humanThreads > 0 && (
-                <span className="meta-tag warn-tag" title={`${humanThreads} unresolved human thread(s)`}>
-                  <IconMessageCircle size={11} /> {humanThreads}
-                </span>
-              )}
-              {copilotThreads > 0 && (
-                <span className="meta-tag copilot-tag" title={`${copilotThreads} unresolved Copilot thread(s)`}>
-                  <IconRobot size={11} /> {copilotThreads}
                 </span>
               )}
               {typeof item.metadata.author === "string" && (

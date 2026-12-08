@@ -56,7 +56,7 @@ export function FocusView({
               <WorkItemCard
                 key={item.id}
                 item={item}
-                showSourceTag
+                showLinkedJira={false}
                 onSelectItem={onSelectItem}
               />
             ))}
@@ -75,7 +75,7 @@ export function FocusView({
               <WorkItemCard
                 key={item.id}
                 item={item}
-                showSourceTag
+                showLinkedJira={false}
                 onSelectItem={onSelectItem}
                 onMoveTodo={onMoveTodo}
                 onArchiveTodo={onArchiveTodo}
