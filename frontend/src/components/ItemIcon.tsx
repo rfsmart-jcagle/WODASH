@@ -1,0 +1,103 @@
+import {
+  IconBolt,
+  IconBookmark,
+  IconBug,
+  IconChecklist,
+  IconEye,
+  IconGitMerge,
+  IconGitPullRequest,
+  IconGitPullRequestDraft,
+  IconTicket,
+} from "@tabler/icons-react";
+import type { Source, WorkItem } from "../types";
+
+interface SourceIconProps {
+  source: Source;
+  size?: number;
+}
+
+export function SourceIcon({ source, size = 16 }: SourceIconProps) {
+  switch (source) {
+    case "jira":
+      return <IconTicket size={size} stroke={1.9} className="item-icon icon-jira" />;
+    case "my_prs":
+      return <IconGitPullRequest size={size} stroke={1.9} className="item-icon icon-my-pr" />;
+    case "prs_to_review":
+      return <IconEye size={size} stroke={1.9} className="item-icon icon-review" />;
+    case "manual_todos":
+      return <IconChecklist size={size} stroke={1.9} className="item-icon icon-todo" />;
+  }
+}
+
+interface ItemIconProps {
+  item: WorkItem;
+  size?: number;
+}
+
+export function ItemIcon({ item, size = 15 }: ItemIconProps) {
+  if (item.source === "jira") {
+    const issueType = String(item.metadata.issue_type || "").toLowerCase();
+    if (issueType === "bug") {
+      return (
+        <span title="Jira Bug" className="icon-wrap">
+          <IconBug size={size} stroke={1.9} className="item-icon icon-bug" />
+        </span>
+      );
+    }
+    if (issueType === "epic") {
+      return (
+        <span title="Jira Epic" className="icon-wrap">
+          <IconBolt size={size} stroke={1.9} className="item-icon icon-epic" />
+        </span>
+      );
+    }
+    if (issueType === "story") {
+      return (
+        <span title="Jira Story" className="icon-wrap">
+          <IconBookmark size={size} stroke={1.9} className="item-icon icon-story" />
+        </span>
+      );
+    }
+    return (
+      <span title={`Jira ${item.metadata.issue_type || "Ticket"}`} className="icon-wrap">
+        <IconTicket size={size} stroke={1.9} className="item-icon icon-jira" />
+      </span>
+    );
+  }
+
+  if (item.source === "my_prs") {
+    if (item.metadata.is_draft) {
+      return (
+        <span title="Draft PR" className="icon-wrap">
+          <IconGitPullRequestDraft size={size} stroke={1.9} className="item-icon icon-draft" />
+        </span>
+      );
+    }
+    if (item.lane === "done") {
+      return (
+        <span title="Approved PR — Ready to Merge" className="icon-wrap">
+          <IconGitMerge size={size} stroke={1.9} className="item-icon icon-approved" />
+        </span>
+      );
+    }
+    return (
+      <span title="My PR" className="icon-wrap">
+        <IconGitPullRequest size={size} stroke={1.9} className="item-icon icon-my-pr" />
+      </span>
+    );
+  }
+
+  if (item.source === "prs_to_review") {
+    return (
+      <span title="PR to Review" className="icon-wrap">
+        <IconEye size={size} stroke={1.9} className="item-icon icon-review" />
+      </span>
+    );
+  }
+
+  return (
+    <span title="Manual Todo" className="icon-wrap">
+      <IconChecklist size={size} stroke={1.9} className="item-icon icon-todo" />
+    </span>
+  );
+}

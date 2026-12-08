@@ -1,0 +1,136 @@
+import {
+  IconArchive,
+  IconLayoutGrid,
+  IconPlus,
+  IconRefresh,
+  IconTargetArrow,
+} from "@tabler/icons-react";
+import { useEffect, useState } from "react";
+import type { SyncStatus } from "../types";
+
+interface HeaderProps {
+  view: "grid" | "focus";
+  onChangeView: (view: "grid" | "focus") => void;
+  startedOnly: boolean;
+  onToggleStartedOnly: () => void;
+  focusCount: number;
+  archivedCount: number;
+  onOpenArchive: () => void;
+  onOpenNewTodo: () => void;
+  syncStatus: SyncStatus;
+  connected: boolean;
+  onRefresh: () => void;
+}
+
+function formatRelative(iso: string | null, nowMs: number): string {
+  if (!iso) return "never";
+  const diffSec = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 1000));
+  if (diffSec < 10) return "just now";
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs}h ago`;
+}
+
+export function Header({
+  view,
+  onChangeView,
+  startedOnly,
+  onToggleStartedOnly,
+  focusCount,
+  archivedCount,
+  onOpenArchive,
+  onOpenNewTodo,
+  syncStatus,
+  connected,
+  onRefresh,
+}: HeaderProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 10_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const hasError = !syncStatus.jira.ok || !syncStatus.github.ok;
+  const durationLabel =
+    syncStatus.total_duration_ms != null
+      ? ` · ${(syncStatus.total_duration_ms / 1000).toFixed(1)}s`
+      : "";
+
+  return (
+    <header className="header">
+      <div className="header-left">
+        <div className="brand">
+          <span className="brand-dot" data-connected={connected} />
+          <h1>WODASH</h1>
+        </div>
+
+        <nav className="view-tabs" aria-label="Dashboard views">
+          <button
+            type="button"
+            className={`tab ${view === "grid" ? "active" : ""}`}
+            onClick={() => onChangeView("grid")}
+          >
+            <IconLayoutGrid size={15} stroke={1.9} />
+            Grid View
+          </button>
+          <button
+            type="button"
+            className={`tab ${view === "focus" ? "active" : ""}`}
+            onClick={() => onChangeView("focus")}
+          >
+            <IconTargetArrow size={15} stroke={1.9} />
+            Focus View
+            <span className="count-pill">{focusCount}</span>
+          </button>
+        </nav>
+
+        {view === "grid" && (
+          <label className="toggle-pill" title="Hide Not Started column to focus on active work">
+            <input
+              type="checkbox"
+              checked={startedOnly}
+              onChange={onToggleStartedOnly}
+            />
+            <span>Started only</span>
+          </label>
+        )}
+      </div>
+
+      <div className="header-right">
+        <div className={`sync-pill ${hasError ? "has-error" : ""}`}>
+          {syncStatus.syncing ? (
+            <span>Syncing…</span>
+          ) : (
+            <span>
+              Synced {formatRelative(syncStatus.last_synced_at, nowMs)}
+              {durationLabel}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-secondary btn-icon"
+          onClick={onRefresh}
+          disabled={syncStatus.syncing}
+        >
+          <IconRefresh size={14} stroke={2} className={syncStatus.syncing ? "spin" : ""} />
+          {syncStatus.syncing ? "Refreshing…" : "Refresh"}
+        </button>
+
+        <button type="button" className="btn btn-secondary btn-icon" onClick={onOpenArchive}>
+          <IconArchive size={14} stroke={2} />
+          Archive ({archivedCount})
+        </button>
+
+        <button type="button" className="btn btn-primary btn-icon" onClick={onOpenNewTodo}>
+          <IconPlus size={14} stroke={2.3} />
+          Todo
+        </button>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,331 @@
+"""Unit tests for WODASH domain rules (lane classification, cross-linking, focus view)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from backend.models import Lane, Source
+from backend.rules import (
+    RawJiraIssue,
+    RawPullRequest,
+    RawReview,
+    RawReviewThread,
+    classify_jira_issue,
+    classify_my_pr,
+    classify_pr_to_review,
+    extract_jira_key,
+    is_focus_item,
+    link_work_items,
+)
+
+T0 = datetime(2026, 12, 8, 10, 0, tzinfo=UTC)
+T1 = T0 + timedelta(hours=1)
+T2 = T0 + timedelta(hours=2)
+
+ME = "rfsmart-jcagle"
+EXCLUDE = ["github-actions", "cursor"]
+
+
+# --- Jira key extraction & Jira ticket mapping -------------------------------
+
+
+@pytest.mark.parametrize(
+    ("texts", "expected"),
+    [
+        (("ADR-421/fix-vector-search", "Fix search"), "ADR-421"),
+        (("feat/something", "adr-99: tidy up"), "ADR-99"),
+        (("main", "No ticket here"), None),
+    ],
+)
+def test_extract_jira_key(texts: tuple[str, ...], expected: str | None) -> None:
+    assert extract_jira_key(*texts) == expected
+
+
+@pytest.mark.parametrize(
+    ("status", "expected_lane"),
+    [
+        ("backlog", Lane.NOT_STARTED),
+        ("Selected for Development", Lane.NOT_STARTED),
+        ("In Progress", Lane.IN_PROGRESS),
+        ("On Hold", Lane.WAITING),
+        ("QA In Progress", Lane.WAITING),
+        ("QA Complete", Lane.DONE),
+    ],
+)
+def test_classify_jira_issue_lanes(status: str, expected_lane: Lane) -> None:
+    issue = RawJiraIssue(
+        key="ADR-801",
+        summary="Build dashboard",
+        status=status,
+        url="https://rfsmart-products.atlassian.net/browse/ADR-801",
+        story_points=4.0,
+        in_active_sprint=True,
+        updated_at=T0,
+    )
+    item = classify_jira_issue(issue)
+    assert item is not None
+    assert item.source == Source.JIRA
+    assert item.lane == expected_lane
+    assert item.native_status == status
+    assert item.jira_key == "ADR-801"
+
+
+@pytest.mark.parametrize("status", ["Released", "Closed", "released", "CLOSED"])
+def test_classify_jira_excludes_released_and_closed(status: str) -> None:
+    issue = RawJiraIssue(
+        key="ADR-802",
+        summary="Already shipped",
+        status=status,
+        url="https://rfsmart-products.atlassian.net/browse/ADR-802",
+    )
+    assert classify_jira_issue(issue) is None
+
+
+# --- My PRs classification ---------------------------------------------------
+
+
+def _make_pr(**overrides) -> RawPullRequest:
+    defaults = {
+        "repo": "RF-SMART-ADRIA/ADRIA-App",
+        "number": 42,
+        "title": "ADR-801: Add search filter",
+        "url": "https://github.com/RF-SMART-ADRIA/ADRIA-App/pull/42",
+        "author": ME,
+        "head_ref_name": "ADR-801/search-filter",
+        "is_draft": False,
+        "updated_at": T1,
+        "last_commit_at": T0,
+        "assignees": [],
+        "review_requests": [],
+        "reviews": [],
+        "review_threads": [],
+    }
+    defaults.update(overrides)
+    return RawPullRequest(**defaults)
+
+
+def test_my_pr_draft_is_in_progress() -> None:
+    pr = _make_pr(is_draft=True)
+    item = classify_my_pr(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.IN_PROGRESS
+    assert item.native_status == "Draft"
+    assert item.jira_key == "ADR-801"
+
+
+def test_my_pr_awaiting_initial_review_is_waiting() -> None:
+    pr = _make_pr(review_requests=["rfsmart-jswingle"])
+    item = classify_my_pr(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.WAITING
+    assert item.native_status == "Awaiting Review"
+
+
+def test_my_pr_unresolved_copilot_thread_pulls_to_in_progress() -> None:
+    pr = _make_pr(
+        review_threads=[
+            RawReviewThread(is_resolved=False, is_outdated=False, author="copilot-pull-request-reviewer")
+        ]
+    )
+    item = classify_my_pr(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.IN_PROGRESS
+    assert item.native_status == "1 Unresolved Thread"
+
+
+def test_my_pr_ignored_bot_thread_does_not_pull_to_in_progress() -> None:
+    pr = _make_pr(
+        review_threads=[
+            RawReviewThread(is_resolved=False, is_outdated=False, author="github-actions[bot]")
+        ]
+    )
+    item = classify_my_pr(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.WAITING
+
+
+def test_my_pr_unresolved_threads_stay_in_progress_until_rerequest() -> None:
+    # Unresolved thread + NO pending review request -> In Progress
+    pr_before = _make_pr(
+        review_threads=[RawReviewThread(is_resolved=False, is_outdated=False, author="rfsmart-jswingle")],
+        review_requests=[],
+    )
+    item_before = classify_my_pr(pr_before, ME, EXCLUDE)
+    assert item_before is not None
+    assert item_before.lane == Lane.IN_PROGRESS
+
+    # Unresolved thread + pending review request (re-requested) -> Waiting
+    pr_after = _make_pr(
+        review_threads=[RawReviewThread(is_resolved=False, is_outdated=False, author="rfsmart-jswingle")],
+        review_requests=["rfsmart-jswingle"],
+    )
+    item_after = classify_my_pr(pr_after, ME, EXCLUDE)
+    assert item_after is not None
+    assert item_after.lane == Lane.WAITING
+    assert item_after.native_status == "Re-review Requested"
+
+
+def test_my_pr_changes_requested_moves_to_waiting_once_rerequested() -> None:
+    pr = _make_pr(
+        reviews=[RawReview(author="rfsmart-nlahaise", state="CHANGES_REQUESTED", submitted_at=T0)],
+        review_requests=[],
+    )
+    assert classify_my_pr(pr, ME, EXCLUDE).lane == Lane.IN_PROGRESS
+
+    pr_rerequested = _make_pr(
+        reviews=[RawReview(author="rfsmart-nlahaise", state="CHANGES_REQUESTED", submitted_at=T0)],
+        review_requests=["rfsmart-nlahaise"],
+    )
+    assert classify_my_pr(pr_rerequested, ME, EXCLUDE).lane == Lane.WAITING
+
+
+def test_my_pr_approved_with_no_unresolved_threads_is_done() -> None:
+    pr = _make_pr(
+        reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T1)],
+        review_threads=[RawReviewThread(is_resolved=True, is_outdated=False, author="rfsmart-jswingle")],
+    )
+    item = classify_my_pr(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.DONE
+    assert "Approved" in item.native_status
+
+
+def test_my_pr_approved_but_unresolved_thread_stays_in_progress() -> None:
+    pr = _make_pr(
+        reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T1)],
+        review_threads=[RawReviewThread(is_resolved=False, is_outdated=False, author="rfsmart-jswingle")],
+    )
+    item = classify_my_pr(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.IN_PROGRESS
+
+
+# --- PRs to Review classification --------------------------------------------
+
+
+def test_pr_to_review_hides_drafts_and_own_prs() -> None:
+    assert classify_pr_to_review(_make_pr(author=ME), ME, EXCLUDE) is None
+    assert classify_pr_to_review(_make_pr(author="rfsmart-nlahaise", is_draft=True), ME, EXCLUDE) is None
+
+
+def test_pr_to_review_unclaimed_is_not_started() -> None:
+    pr = _make_pr(author="rfsmart-nlahaise")
+    item = classify_pr_to_review(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.NOT_STARTED
+    assert item.native_status == "Open for Review"
+
+
+def test_pr_to_review_hides_when_assigned_to_someone_else() -> None:
+    pr = _make_pr(author="rfsmart-nlahaise", assignees=["rfsmart-jswingle"])
+    assert classify_pr_to_review(pr, ME, EXCLUDE) is None
+
+
+def test_pr_to_review_hides_when_already_approved_by_someone_else() -> None:
+    pr = _make_pr(
+        author="rfsmart-nlahaise",
+        reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T0)],
+    )
+    assert classify_pr_to_review(pr, ME, EXCLUDE) is None
+
+
+def test_pr_to_review_shows_if_explicitly_requested_even_if_other_assigned() -> None:
+    pr = _make_pr(
+        author="rfsmart-nlahaise",
+        assignees=["rfsmart-jswingle"],
+        review_requests=[ME],
+    )
+    item = classify_pr_to_review(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.NOT_STARTED
+    assert item.native_status == "Review Requested"
+
+
+def test_pr_to_review_self_assigned_is_in_progress() -> None:
+    pr = _make_pr(author="rfsmart-nlahaise", assignees=[ME])
+    item = classify_pr_to_review(pr, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.IN_PROGRESS
+    assert item.native_status == "Reviewing"
+
+
+def test_pr_to_review_waiting_after_my_review_then_in_progress_on_new_commit() -> None:
+    pr_waiting = _make_pr(
+        author="rfsmart-nlahaise",
+        assignees=[ME],
+        last_commit_at=T0,
+        reviews=[RawReview(author=ME, state="CHANGES_REQUESTED", submitted_at=T1)],
+    )
+    item_waiting = classify_pr_to_review(pr_waiting, ME, EXCLUDE)
+    assert item_waiting is not None
+    assert item_waiting.lane == Lane.WAITING
+    assert item_waiting.native_status == "Waiting on Author"
+
+    pr_updated = _make_pr(
+        author="rfsmart-nlahaise",
+        assignees=[ME],
+        last_commit_at=T2,
+        reviews=[RawReview(author=ME, state="CHANGES_REQUESTED", submitted_at=T1)],
+    )
+    item_rereview = classify_pr_to_review(pr_updated, ME, EXCLUDE)
+    assert item_rereview is not None
+    assert item_rereview.lane == Lane.IN_PROGRESS
+    assert item_rereview.native_status == "Re-review Ready"
+
+
+def test_pr_to_review_disappears_once_i_approve_unless_rerequested() -> None:
+    pr_approved = _make_pr(
+        author="rfsmart-nlahaise",
+        assignees=[ME],
+        reviews=[RawReview(author=ME, state="APPROVED", submitted_at=T1)],
+    )
+    assert classify_pr_to_review(pr_approved, ME, EXCLUDE) is None
+
+    pr_rerequested = _make_pr(
+        author="rfsmart-nlahaise",
+        assignees=[ME],
+        review_requests=[ME],
+        reviews=[RawReview(author=ME, state="APPROVED", submitted_at=T1)],
+    )
+    item = classify_pr_to_review(pr_rerequested, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.IN_PROGRESS
+
+
+# --- Cross-linking & Focus View ----------------------------------------------
+
+
+def test_cross_linking_connects_jira_and_pr() -> None:
+    jira = classify_jira_issue(
+        RawJiraIssue(key="ADR-801", summary="Test", status="QA In Progress", url="https://jira/ADR-801")
+    )
+    my_pr = classify_my_pr(_make_pr(head_ref_name="ADR-801/foo"), ME, EXCLUDE)
+    assert jira is not None and my_pr is not None
+
+    linked = link_work_items([jira, my_pr])
+    by_id = {item.id: item for item in linked}
+    assert by_id[jira.id].linked_ids == [my_pr.id]
+    assert by_id[my_pr.id].linked_ids == [jira.id]
+
+
+def test_focus_view_includes_in_progress_and_approved_my_prs_only() -> None:
+    jira_in_progress = classify_jira_issue(
+        RawJiraIssue(key="ADR-1", summary="Coding", status="In Progress", url="https://j/1")
+    )
+    jira_qa_complete = classify_jira_issue(
+        RawJiraIssue(key="ADR-2", summary="Merged", status="QA Complete", url="https://j/2")
+    )
+    my_pr_approved = classify_my_pr(
+        _make_pr(reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T1)]),
+        ME,
+        EXCLUDE,
+    )
+    my_pr_waiting = classify_my_pr(_make_pr(), ME, EXCLUDE)
+
+    assert jira_in_progress and jira_qa_complete and my_pr_approved and my_pr_waiting
+    assert is_focus_item(jira_in_progress) is True
+    assert is_focus_item(jira_qa_complete) is False
+    assert is_focus_item(my_pr_approved) is True
+    assert is_focus_item(my_pr_waiting) is False

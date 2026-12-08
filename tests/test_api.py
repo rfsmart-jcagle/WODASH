@@ -1,0 +1,93 @@
+"""API integration tests for WODASH FastAPI app."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+from fastapi.testclient import TestClient
+
+from backend.app import create_app
+from backend.config import AppConfig
+from backend.rules import RawJiraIssue, RawPullRequest, RawReview
+
+
+def _make_client(tmp_path: Path) -> TestClient:
+    cfg = AppConfig(db_path=str(tmp_path / "api.db"))
+    app = create_app(cfg, enable_polling=False)
+    return TestClient(app)
+
+
+def test_todos_lifecycle_and_snapshot(tmp_path: Path) -> None:
+    with _make_client(tmp_path) as client:
+        resp = client.post(
+            "/api/todos",
+            json={"title": "Explore eval harness", "notes": "Try on 50 queries", "lane": "in_progress"},
+        )
+        assert resp.status_code == 201
+        todo = resp.json()
+
+        snap = client.get("/api/snapshot").json()
+        assert len(snap["items"]) == 1
+        assert snap["items"][0]["id"] == todo["id"]
+        assert snap["items"][0]["source"] == "manual_todos"
+        assert snap["items"][0]["lane"] == "in_progress"
+
+        # Appears in focus view
+        focus = client.get("/api/focus").json()
+        assert len(focus) == 1
+
+        # Archive moves it off active items and into archived_todos
+        patch_resp = client.patch(f"/api/todos/{todo['id']}", json={"archived": True})
+        assert patch_resp.status_code == 200
+        snap2 = client.get("/api/snapshot").json()
+        assert snap2["items"] == []
+        assert len(snap2["archived_todos"]) == 1
+
+
+def test_parallel_refresh_combines_and_links_jira_and_github(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+    fake_jira = [
+        RawJiraIssue(
+            key="ADR-900",
+            summary="Ship WODASH",
+            status="QA In Progress",
+            url="https://rfsmart-products.atlassian.net/browse/ADR-900",
+            updated_at=now,
+        )
+    ]
+    fake_prs = [
+        RawPullRequest(
+            repo="RF-SMART-ADRIA/ADRIA-App",
+            number=101,
+            title="ADR-900: Ship WODASH",
+            url="https://github.com/RF-SMART-ADRIA/ADRIA-App/pull/101",
+            author="rfsmart-jcagle",
+            head_ref_name="ADR-900/ship-wodash",
+            is_draft=False,
+            updated_at=now,
+            reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=now)],
+        )
+    ]
+
+    with (
+        patch("backend.sync.fetch_jira_issues", new=AsyncMock(return_value=fake_jira)),
+        patch("backend.sync.fetch_open_pull_requests", new=AsyncMock(return_value=fake_prs)),
+        _make_client(tmp_path) as client,
+    ):
+        resp = client.post("/api/refresh")
+        assert resp.status_code == 200
+        snap = resp.json()
+        assert snap["sync_status"]["jira"]["ok"] is True
+        assert snap["sync_status"]["github"]["ok"] is True
+
+        by_id = {item["id"]: item for item in snap["items"]}
+        assert "jira:ADR-900" in by_id
+        assert "my_pr:RF-SMART-ADRIA/ADRIA-App#101" in by_id
+        assert by_id["jira:ADR-900"]["linked_ids"] == ["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]
+        assert by_id["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]["lane"] == "done"
+
+        # Focus view should include the approved PR, not the waiting Jira ticket
+        focus = client.get("/api/focus").json()
+        assert [item["id"] for item in focus] == ["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]

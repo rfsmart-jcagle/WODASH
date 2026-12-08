@@ -1,0 +1,83 @@
+import type { DashboardSnapshot, Lane, ManualTodo } from "./types";
+
+export async function fetchSnapshot(): Promise<DashboardSnapshot> {
+  const res = await fetch("/api/snapshot");
+  if (!res.ok) throw new Error(`Failed to fetch snapshot (${res.status})`);
+  return res.json();
+}
+
+export async function triggerRefresh(): Promise<DashboardSnapshot> {
+  const res = await fetch("/api/refresh", { method: "POST" });
+  if (!res.ok) throw new Error(`Refresh failed (${res.status})`);
+  return res.json();
+}
+
+export async function createTodo(payload: {
+  title: string;
+  notes: string;
+  url: string | null;
+  lane: Lane;
+}): Promise<ManualTodo> {
+  const res = await fetch("/api/todos", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`Failed to create todo (${res.status})`);
+  return res.json();
+}
+
+export async function updateTodo(
+  id: string,
+  patch: Partial<{
+    title: string;
+    notes: string;
+    url: string | null;
+    lane: Lane;
+    archived: boolean;
+  }>
+): Promise<ManualTodo> {
+  const res = await fetch(`/api/todos/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) throw new Error(`Failed to update todo (${res.status})`);
+  return res.json();
+}
+
+export async function deleteTodo(id: string): Promise<void> {
+  const res = await fetch(`/api/todos/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) throw new Error(`Failed to delete todo (${res.status})`);
+}
+
+export function subscribeSnapshots(
+  onSnapshot: (snapshot: DashboardSnapshot) => void,
+  onConnectionChange?: (connected: boolean) => void
+): () => void {
+  const es = new EventSource("/api/events");
+
+  es.addEventListener("open", () => {
+    onConnectionChange?.(true);
+  });
+
+  es.addEventListener("snapshot", (event) => {
+    try {
+      const parsed: DashboardSnapshot = JSON.parse((event as MessageEvent).data);
+      onSnapshot(parsed);
+      onConnectionChange?.(true);
+    } catch {
+      // ignore malformed event
+    }
+  });
+
+  es.addEventListener("error", () => {
+    onConnectionChange?.(false);
+  });
+
+  return () => {
+    es.close();
+  };
+}

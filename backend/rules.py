@@ -1,0 +1,357 @@
+"""Pure domain rules for classifying Jira issues, GitHub PRs, cross-linking, and focus view."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from backend.models import Lane, Source, WorkItem
+
+ADR_KEY_RE = re.compile(r"\b(ADR-\d+)\b", re.IGNORECASE)
+
+
+def extract_jira_key(*texts: str | None) -> str | None:
+    """Extract the first ADR-### key from branch name, title, etc."""
+    for text in texts:
+        if not text:
+            continue
+        match = ADR_KEY_RE.search(text)
+        if match:
+            return match.group(1).upper()
+    return None
+
+
+def is_copilot_login(login: str | None) -> bool:
+    if not login:
+        return False
+    low = login.lower()
+    return "copilot" in low
+
+
+def is_excluded_bot(login: str | None, exclude_logins: Iterable[str]) -> bool:
+    """Return True for bots we ignore (like github-actions/cursor), never for Copilot."""
+    if not login:
+        return True
+    low = login.lower()
+    if is_copilot_login(low):
+        return False
+    normalized = {name.lower() for name in exclude_logins}
+    if low in normalized or low.removesuffix("[bot]") in normalized:
+        return True
+    return low.endswith("[bot]")
+
+
+# --- Jira classification -----------------------------------------------------
+
+
+JIRA_STATUS_TO_LANE: dict[str, Lane] = {
+    "backlog": Lane.NOT_STARTED,
+    "selected for development": Lane.NOT_STARTED,
+    "in progress": Lane.IN_PROGRESS,
+    "on hold": Lane.WAITING,
+    "qa in progress": Lane.WAITING,
+    "qa complete": Lane.DONE,
+}
+
+
+@dataclass(frozen=True)
+class RawJiraIssue:
+    key: str
+    summary: str
+    status: str
+    url: str
+    issue_type: str = "Task"
+    story_points: float | None = None
+    in_active_sprint: bool = False
+    updated_at: datetime | None = None
+
+
+def classify_jira_issue(issue: RawJiraIssue) -> WorkItem | None:
+    """Map an ADR Jira issue into a WorkItem, returning None for Released/Closed."""
+    status_low = issue.status.strip().lower()
+    if status_low in {"released", "closed"}:
+        return None
+
+    lane = JIRA_STATUS_TO_LANE.get(status_low, Lane.NOT_STARTED)
+    return WorkItem(
+        id=f"jira:{issue.key}",
+        source=Source.JIRA,
+        lane=lane,
+        title=issue.summary,
+        url=issue.url,
+        native_status=issue.status,
+        subtitle=issue.key,
+        key=issue.key,
+        jira_key=issue.key.upper(),
+        updated_at=issue.updated_at,
+        metadata={
+            "issue_type": issue.issue_type,
+            "story_points": issue.story_points,
+            "in_active_sprint": issue.in_active_sprint,
+        },
+    )
+
+
+# --- GitHub PR classification ------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RawReview:
+    author: str
+    state: str  # APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED, PENDING
+    submitted_at: datetime
+
+
+@dataclass(frozen=True)
+class RawReviewThread:
+    is_resolved: bool
+    is_outdated: bool
+    author: str | None
+
+
+@dataclass(frozen=True)
+class RawPullRequest:
+    repo: str  # e.g. RF-SMART-ADRIA/ADRIA-App
+    number: int
+    title: str
+    url: str
+    author: str
+    head_ref_name: str
+    is_draft: bool
+    updated_at: datetime
+    last_commit_at: datetime | None = None
+    assignees: list[str] = field(default_factory=list)
+    review_requests: list[str] = field(default_factory=list)
+    reviews: list[RawReview] = field(default_factory=list)
+    review_threads: list[RawReviewThread] = field(default_factory=list)
+
+
+def _short_repo(repo: str) -> str:
+    return repo.split("/")[-1]
+
+
+def _latest_human_decisive_reviews(
+    reviews: list[RawReview],
+    pr_author: str,
+    exclude_logins: Iterable[str],
+) -> dict[str, RawReview]:
+    """Latest APPROVED or CHANGES_REQUESTED review per human reviewer."""
+    author_low = pr_author.lower()
+    decisive: dict[str, RawReview] = {}
+    for review in sorted(reviews, key=lambda r: r.submitted_at):
+        login_low = review.author.lower()
+        if login_low == author_low:
+            continue
+        if is_copilot_login(login_low) or is_excluded_bot(login_low, exclude_logins):
+            continue
+        if review.state in {"APPROVED", "CHANGES_REQUESTED"}:
+            decisive[login_low] = review
+        elif review.state == "DISMISSED":
+            decisive.pop(login_low, None)
+    return decisive
+
+
+def _count_unresolved_threads(
+    threads: list[RawReviewThread],
+    exclude_logins: Iterable[str],
+) -> int:
+    count = 0
+    for thread in threads:
+        if thread.is_resolved:
+            continue
+        if thread.author and is_excluded_bot(thread.author, exclude_logins):
+            continue
+        count += 1
+    return count
+
+
+def classify_my_pr(
+    pr: RawPullRequest,
+    github_user: str,
+    exclude_logins: Iterable[str] = (),
+) -> WorkItem | None:
+    """Classify an open PR authored by the user."""
+    if pr.author.lower() != github_user.lower():
+        return None
+
+    jira_key = extract_jira_key(pr.head_ref_name, pr.title)
+    unresolved = _count_unresolved_threads(pr.review_threads, exclude_logins)
+    decisive = _latest_human_decisive_reviews(pr.reviews, pr.author, exclude_logins)
+    has_changes_requested = any(r.state == "CHANGES_REQUESTED" for r in decisive.values())
+    has_human_approval = (
+        any(r.state == "APPROVED" for r in decisive.values()) and not has_changes_requested
+    )
+    pending_reviewers = [
+        r
+        for r in pr.review_requests
+        if not is_excluded_bot(r, exclude_logins) and not is_copilot_login(r)
+    ]
+    has_pending_review_request = len(pending_reviewers) > 0
+
+    if pr.is_draft:
+        lane = Lane.IN_PROGRESS
+        native_status = "Draft"
+    elif unresolved > 0 or has_changes_requested:
+        if has_pending_review_request:
+            lane = Lane.WAITING
+            native_status = "Re-review Requested"
+        else:
+            lane = Lane.IN_PROGRESS
+            if has_changes_requested:
+                native_status = "Changes Requested"
+            else:
+                noun = "Thread" if unresolved == 1 else "Threads"
+                native_status = f"{unresolved} Unresolved {noun}"
+    elif has_human_approval:
+        lane = Lane.DONE
+        native_status = "Approved — Ready to Merge"
+    else:
+        lane = Lane.WAITING
+        native_status = "Awaiting Review"
+
+    repo_short = _short_repo(pr.repo)
+    return WorkItem(
+        id=f"my_pr:{pr.repo}#{pr.number}",
+        source=Source.MY_PRS,
+        lane=lane,
+        title=pr.title,
+        url=pr.url,
+        native_status=native_status,
+        subtitle=f"{repo_short}#{pr.number}",
+        key=f"{repo_short}#{pr.number}",
+        jira_key=jira_key,
+        updated_at=pr.updated_at,
+        metadata={
+            "repo": pr.repo,
+            "repo_short": repo_short,
+            "number": pr.number,
+            "author": pr.author,
+            "branch": pr.head_ref_name,
+            "is_draft": pr.is_draft,
+            "unresolved_threads": unresolved,
+            "pending_reviewers": pending_reviewers,
+            "approved_by": [k for k, r in decisive.items() if r.state == "APPROVED"],
+        },
+    )
+
+
+def classify_pr_to_review(
+    pr: RawPullRequest,
+    github_user: str,
+    exclude_logins: Iterable[str] = (),
+) -> WorkItem | None:
+    """Classify an open teammate PR for review, returning None when it should be hidden."""
+    me = github_user.lower()
+    if pr.author.lower() == me:
+        return None
+    if pr.is_draft:
+        return None
+
+    assignees_low = [a.lower() for a in pr.assignees]
+    assigned_to_me = me in assignees_low
+    assigned_to_other = any(a != me for a in assignees_low)
+    requested_me = any(r.lower() == me for r in pr.review_requests)
+
+    my_reviews = sorted(
+        [
+            r
+            for r in pr.reviews
+            if r.author.lower() == me and r.state in {"APPROVED", "CHANGES_REQUESTED", "COMMENTED"}
+        ],
+        key=lambda r: r.submitted_at,
+    )
+    my_latest_review = my_reviews[-1] if my_reviews else None
+
+    decisive = _latest_human_decisive_reviews(pr.reviews, pr.author, exclude_logins)
+    my_decisive = decisive.get(me)
+
+    # Rule 0: Already approved by me -> hide unless author explicitly re-requested my review.
+    if my_decisive and my_decisive.state == "APPROVED" and not requested_me:
+        return None
+
+    # Rule 1: Uninvolved in a PR claimed or already approved by another human -> hide.
+    other_human_approved = any(
+        reviewer != me and review.state == "APPROVED" for reviewer, review in decisive.items()
+    ) and not any(review.state == "CHANGES_REQUESTED" for review in decisive.values())
+
+    if (
+        not assigned_to_me
+        and not requested_me
+        and my_latest_review is None
+        and (assigned_to_other or other_human_approved)
+    ):
+        return None
+
+    # Rule 2: I already submitted a review (or approved & was re-requested)
+    if my_latest_review is not None:
+        author_pushed_since_review = (
+            pr.last_commit_at is not None and pr.last_commit_at > my_latest_review.submitted_at
+        )
+        if requested_me or author_pushed_since_review:
+            lane = Lane.IN_PROGRESS
+            native_status = "Re-review Ready"
+        else:
+            lane = Lane.WAITING
+            native_status = "Waiting on Author"
+    # Rule 3: Self-assigned -> actively reviewing
+    elif assigned_to_me:
+        lane = Lane.IN_PROGRESS
+        native_status = "Reviewing"
+    # Rule 4: Open & unclaimed
+    else:
+        lane = Lane.NOT_STARTED
+        native_status = "Review Requested" if requested_me else "Open for Review"
+
+    repo_short = _short_repo(pr.repo)
+    jira_key = extract_jira_key(pr.head_ref_name, pr.title)
+    return WorkItem(
+        id=f"review_pr:{pr.repo}#{pr.number}",
+        source=Source.PRS_TO_REVIEW,
+        lane=lane,
+        title=pr.title,
+        url=pr.url,
+        native_status=native_status,
+        subtitle=f"{repo_short}#{pr.number} · {pr.author}",
+        key=f"{repo_short}#{pr.number}",
+        jira_key=jira_key,
+        updated_at=pr.updated_at,
+        metadata={
+            "repo": pr.repo,
+            "repo_short": repo_short,
+            "number": pr.number,
+            "author": pr.author,
+            "branch": pr.head_ref_name,
+            "assigned_to_me": assigned_to_me,
+            "requested_me": requested_me,
+            "assignees": pr.assignees,
+        },
+    )
+
+
+# --- Cross-linking & Focus View ----------------------------------------------
+
+
+def link_work_items(items: list[WorkItem]) -> list[WorkItem]:
+    """Populate `linked_ids` between WorkItems that share the same ADR-### jira_key."""
+    by_jira_key: dict[str, list[WorkItem]] = {}
+    for item in items:
+        if item.jira_key:
+            by_jira_key.setdefault(item.jira_key, []).append(item)
+
+    result: list[WorkItem] = []
+    for item in items:
+        if item.jira_key and len(by_jira_key.get(item.jira_key, [])) > 1:
+            peers = [other.id for other in by_jira_key[item.jira_key] if other.id != item.id]
+            result.append(item.model_copy(update={"linked_ids": peers}))
+        else:
+            result.append(item.model_copy(update={"linked_ids": []}))
+    return result
+
+
+def is_focus_item(item: WorkItem) -> bool:
+    """Focus View shows all In Progress items + approved unmerged My PRs."""
+    if item.lane == Lane.IN_PROGRESS:
+        return True
+    return bool(item.source == Source.MY_PRS and item.lane == Lane.DONE)

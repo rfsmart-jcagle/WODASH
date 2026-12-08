@@ -1,0 +1,21 @@
+{
+  "port": 8420,
+  "poll_interval_seconds": 180,
+  "github": {
+    "user": "rfsmart-jcagle",
+    "repos": [
+      "RF-SMART-ADRIA/ADRIA-App",
+      "RF-SMART-ADRIA/ADRIA-Data",
+      "RF-SMART-ADRIA/RFS-MCP-Gateway",
+      "RF-SMART-ADRIA/Sharepoint-Ingestion"
+    ],
+    "exclude_logins": ["github-actions", "cursor"]
+  },
+  "jira": {
+    "cloud_id": "a463d72a-0f2a-40c5-bfc0-7b70b5cd6abf",
+    "site": "https://rfsmart-products.atlassian.net",
+    "project": "ADR",
+    "story_points_field": "customfield_10024",
+    "sprint_field": "customfield_10020"
+  }
+}
