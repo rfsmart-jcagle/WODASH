@@ -9,7 +9,13 @@ from typing import Any
 import httpx
 
 from backend.config import GitHubConfig, get_github_token
-from backend.rules import RawPullRequest, RawReview, RawReviewThread, is_size_excluded_file
+from backend.rules import (
+    RawPullRequest,
+    RawReview,
+    RawReviewThread,
+    extract_jira_key,
+    is_size_excluded_file,
+)
 
 GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
 
@@ -139,9 +145,19 @@ query($owner: String!, $name: String!, $number: Int!) {
           createdAt
         }
       }
-      commits(last: 1) {
+      commits(last: 30) {
         nodes {
           commit {
+            oid
+            abbreviatedOid
+            messageHeadline
+            committedDate
+            pushedDate
+            commitUrl
+            author {
+              name
+              user { login }
+            }
             statusCheckRollup {
               state
               contexts(first: 50) {
@@ -353,6 +369,9 @@ async def fetch_pr_detail(
     repo: str,
     number: int,
     client: httpx.AsyncClient,
+    *,
+    github_user: str = "",
+    jira_site: str = "https://rfsmart-products.atlassian.net",
 ) -> dict[str, Any]:
     """Fetch rich PR details on demand for the Item Detail Dialog."""
     owner, name = repo.split("/", 1)
@@ -379,10 +398,38 @@ async def fetch_pr_detail(
     if not pr:
         raise RuntimeError(f"PR {repo}#{number} not found")
 
-    # Checks
+    me_low = github_user.lower()
+
+    # Commits & Checks (rollup from latest commit)
     checks: list[dict[str, Any]] = []
-    commit_nodes = (pr.get("commits") or {}).get("nodes") or []
+    commit_nodes = [
+        n for n in ((pr.get("commits") or {}).get("nodes") or []) if isinstance(n, dict)
+    ]
     checks_state = None
+    parsed_commits: list[dict[str, Any]] = []
+    for node in commit_nodes:
+        c = node.get("commit") or {}
+        ts_str = c.get("pushedDate") or c.get("committedDate")
+        ts = _parse_iso(ts_str)
+        author_obj = c.get("author") or {}
+        author_name = (author_obj.get("user") or {}).get("login") or author_obj.get("name") or ""
+        parsed_commits.append(
+            {
+                "sha": c.get("abbreviatedOid") or (c.get("oid") or "")[:7],
+                "message": c.get("messageHeadline") or "",
+                "author": author_name,
+                "timestamp": ts_str,
+                "url": c.get("commitUrl"),
+                "_dt": ts,
+            }
+        )
+
+    last_push_dt: datetime | None = None
+    last_push_at: str | None = None
+    if parsed_commits:
+        last_push_dt = parsed_commits[-1]["_dt"]
+        last_push_at = parsed_commits[-1]["timestamp"]
+
     if commit_nodes:
         rollup = (commit_nodes[-1].get("commit") or {}).get("statusCheckRollup") or {}
         checks_state = rollup.get("state")
@@ -408,56 +455,142 @@ async def fetch_pr_detail(
                     }
                 )
 
-    # Unresolved review threads
+    # Unresolved review threads + collect all thread comments for timeline filtering
     unresolved_threads: list[dict[str, Any]] = []
+    all_activity: list[dict[str, Any]] = []
+    my_timestamps: list[datetime] = []
+
     for th in (pr.get("reviewThreads") or {}).get("nodes") or []:
-        if not isinstance(th, dict) or th.get("isResolved"):
+        if not isinstance(th, dict):
             continue
-        th_comments = [
+        is_resolved = bool(th.get("isResolved"))
+        path = th.get("path")
+        line = th.get("line")
+        th_comments = []
+        for c in (th.get("comments") or {}).get("nodes") or []:
+            if not isinstance(c, dict):
+                continue
+            author = (c.get("author") or {}).get("login") or "unknown"
+            body = c.get("body") or ""
+            created_at = c.get("createdAt")
+            dt = _parse_iso(created_at)
+            th_comments.append({"author": author, "body": body, "created_at": created_at})
+            if dt and author.lower() == me_low:
+                my_timestamps.append(dt)
+            elif dt and body.strip():
+                all_activity.append(
+                    {
+                        "kind": "thread",
+                        "author": author,
+                        "body": body,
+                        "created_at": created_at,
+                        "path": path,
+                        "line": line,
+                        "is_resolved": is_resolved,
+                        "_dt": dt,
+                    }
+                )
+        if not is_resolved:
+            unresolved_threads.append(
+                {
+                    "path": path,
+                    "line": line,
+                    "is_outdated": bool(th.get("isOutdated")),
+                    "comments": th_comments,
+                }
+            )
+
+    # Reviews
+    reviews = []
+    for r in (pr.get("reviews") or {}).get("nodes") or []:
+        if not isinstance(r, dict) or not r.get("submittedAt"):
+            continue
+        author = (r.get("author") or {}).get("login") or "unknown"
+        body = r.get("body") or ""
+        submitted_at = r.get("submittedAt")
+        dt = _parse_iso(submitted_at)
+        reviews.append(
             {
-                "author": (c.get("author") or {}).get("login") or "unknown",
-                "body": c.get("body") or "",
-                "created_at": c.get("createdAt"),
-            }
-            for c in ((th.get("comments") or {}).get("nodes") or [])
-            if isinstance(c, dict)
-        ]
-        unresolved_threads.append(
-            {
-                "path": th.get("path"),
-                "line": th.get("line"),
-                "is_outdated": bool(th.get("isOutdated")),
-                "comments": th_comments,
+                "author": author,
+                "state": r.get("state"),
+                "body": body,
+                "submitted_at": submitted_at,
             }
         )
-
-    # Reviews (non-empty or decisive)
-    reviews = [
-        {
-            "author": (r.get("author") or {}).get("login") or "unknown",
-            "state": r.get("state"),
-            "body": r.get("body") or "",
-            "submitted_at": r.get("submittedAt"),
-        }
-        for r in ((pr.get("reviews") or {}).get("nodes") or [])
-        if isinstance(r, dict) and r.get("submittedAt")
-    ]
+        if dt and author.lower() == me_low:
+            my_timestamps.append(dt)
+        elif dt and body.strip():
+            all_activity.append(
+                {
+                    "kind": "review",
+                    "author": author,
+                    "state": r.get("state"),
+                    "body": body,
+                    "created_at": submitted_at,
+                    "_dt": dt,
+                }
+            )
     reviews.reverse()
 
+    # PR discussion comments
     raw_comments = [
         c for c in ((pr.get("comments") or {}).get("nodes") or []) if isinstance(c, dict)
     ]
     risk = _extract_risk_assessment(raw_comments)
-    recent_comments = [
-        {
-            "author": (c.get("author") or {}).get("login") or "unknown",
-            "body": c.get("body") or "",
-            "created_at": c.get("createdAt"),
-        }
-        for c in raw_comments
-        if not (c.get("body") or "").startswith(RISK_MARKER)
-    ][-6:]
+    recent_comments = []
+    for c in raw_comments:
+        body = c.get("body") or ""
+        if body.startswith(RISK_MARKER):
+            continue
+        author = (c.get("author") or {}).get("login") or "unknown"
+        created_at = c.get("createdAt")
+        dt = _parse_iso(created_at)
+        recent_comments.append({"author": author, "body": body, "created_at": created_at})
+        if dt and author.lower() == me_low:
+            my_timestamps.append(dt)
+        elif dt and body.strip() and author.lower() != "github-actions":
+            all_activity.append(
+                {
+                    "kind": "comment",
+                    "author": author,
+                    "body": body,
+                    "created_at": created_at,
+                    "_dt": dt,
+                }
+            )
+    recent_comments = recent_comments[-6:]
     recent_comments.reverse()
+
+    # Sort activity newest first for time-window slices
+    all_activity.sort(key=lambda a: a["_dt"], reverse=True)
+
+    def _strip_dt(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{k: v for k, v in item.items() if k != "_dt"} for item in items]
+
+    comments_since_last_push = (
+        _strip_dt([a for a in all_activity if a["_dt"] > last_push_dt])
+        if last_push_dt
+        else []
+    )
+
+    my_last_comment_dt = max(my_timestamps) if my_timestamps else None
+    my_last_comment_at = my_last_comment_dt.isoformat() if my_last_comment_dt else None
+
+    commits_since_my_comment = (
+        _strip_dt(
+            [c for c in parsed_commits if c["_dt"] and c["_dt"] > my_last_comment_dt]
+        )
+        if my_last_comment_dt
+        else []
+    )
+    comments_since_my_comment = (
+        _strip_dt([a for a in all_activity if a["_dt"] > my_last_comment_dt])
+        if my_last_comment_dt
+        else []
+    )
+
+    jira_key = extract_jira_key(pr.get("headRefName"), pr.get("title"))
+    jira_url = f"{jira_site}/browse/{jira_key}" if jira_key else None
 
     return {
         "kind": "pr",
@@ -466,6 +599,8 @@ async def fetch_pr_detail(
         "title": pr.get("title") or "",
         "body": pr.get("body") or "",
         "url": pr.get("url") or "",
+        "jira_key": jira_key,
+        "jira_url": jira_url,
         "is_draft": bool(pr.get("isDraft")),
         "mergeable": pr.get("mergeable"),
         "base_ref": pr.get("baseRefName"),
@@ -491,6 +626,11 @@ async def fetch_pr_detail(
         "changed_files": int(pr.get("changedFiles") or 0),
         "checks_state": checks_state,
         "checks": checks,
+        "last_push_at": last_push_at,
+        "comments_since_last_push": comments_since_last_push,
+        "my_last_comment_at": my_last_comment_at,
+        "commits_since_my_comment": commits_since_my_comment,
+        "comments_since_my_comment": comments_since_my_comment,
         "unresolved_threads": unresolved_threads,
         "reviews": reviews[:10],
         "risk_assessment": risk,

@@ -132,7 +132,13 @@ def create_app(
                 elif item.source in {Source.MY_PRS, Source.PRS_TO_REVIEW}:
                     repo = str(item.metadata.get("repo") or "")
                     number = int(item.metadata.get("number") or 0)
-                    detail = await fetch_pr_detail(repo, number, client)
+                    detail = await fetch_pr_detail(
+                        repo,
+                        number,
+                        client,
+                        github_user=cfg.github.user,
+                        jira_site=cfg.jira.site,
+                    )
                 else:
                     raise HTTPException(status_code=400, detail="Unsupported item source")
         except HTTPException:

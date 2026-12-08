@@ -202,6 +202,12 @@ class Store:
         return cursor.rowcount > 0
 
     def todo_to_work_item(self, todo: ManualTodo) -> WorkItem:
+        next_actions = {
+            Lane.NOT_STARTED: "Start work",
+            Lane.IN_PROGRESS: "Continue & finish",
+            Lane.WAITING: "Follow up / unblock",
+            Lane.DONE: "Done",
+        }
         return WorkItem(
             id=todo.id,
             source=Source.MANUAL_TODOS,
@@ -209,6 +215,7 @@ class Store:
             title=todo.title,
             url=todo.url,
             native_status=MANUAL_TODO_LANE_LABELS.get(todo.lane, todo.lane.value),
+            next_action=next_actions.get(todo.lane),
             subtitle=todo.notes[:90] + ("…" if len(todo.notes) > 90 else "") if todo.notes else None,
             updated_at=todo.updated_at,
             metadata={

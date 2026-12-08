@@ -11,6 +11,7 @@ export interface WorkItem {
   title: string;
   url: string | null;
   native_status: string;
+  next_action: string | null;
   subtitle: string | null;
   key: string | null;
   jira_key: string | null;
@@ -87,6 +88,25 @@ export interface PrReviewThread {
   comments: { author: string; body: string; created_at: string | null }[];
 }
 
+export interface PrActivityItem {
+  kind: "thread" | "review" | "comment";
+  author: string;
+  body: string;
+  created_at: string | null;
+  path?: string | null;
+  line?: number | null;
+  is_resolved?: boolean;
+  state?: string | null;
+}
+
+export interface PrCommitSummary {
+  sha: string;
+  message: string;
+  author: string;
+  timestamp: string | null;
+  url: string | null;
+}
+
 export interface PrDetail {
   kind: "pr";
   repo: string;
@@ -94,6 +114,8 @@ export interface PrDetail {
   title: string;
   body: string;
   url: string;
+  jira_key: string | null;
+  jira_url: string | null;
   is_draft: boolean;
   mergeable: string | null;
   base_ref: string | null;
@@ -106,6 +128,11 @@ export interface PrDetail {
   changed_files: number;
   checks_state: string | null;
   checks: PrCheck[];
+  last_push_at: string | null;
+  comments_since_last_push: PrActivityItem[];
+  my_last_comment_at: string | null;
+  commits_since_my_comment: PrCommitSummary[];
+  comments_since_my_comment: PrActivityItem[];
   unresolved_threads: PrReviewThread[];
   reviews: { author: string; state: string; body: string; submitted_at: string | null }[];
   risk_assessment: { heading: string; rules: { id: string; message: string }[] } | null;

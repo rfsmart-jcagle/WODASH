@@ -1,5 +1,6 @@
 import {
   IconAlertTriangle,
+  IconArrowRight,
   IconCheck,
   IconClock,
   IconExternalLink,
@@ -156,6 +157,14 @@ export function WorkItemCard({
       </div>
 
       <div className="card-title">{item.title}</div>
+
+      {item.next_action &&
+        (item.lane === "in_progress" || (item.source === "my_prs" && item.lane === "done")) && (
+          <div className={`card-next-action ${badgeTone(item)}`}>
+            <IconArrowRight size={12} stroke={2.4} />
+            <span>{item.next_action}</span>
+          </div>
+        )}
 
       <div className="card-footer">
         <div className="card-submeta">

@@ -82,6 +82,15 @@ JIRA_STATUS_TO_LANE: dict[str, Lane] = {
     "qa complete": Lane.DONE,
 }
 
+JIRA_STATUS_TO_NEXT_ACTION: dict[str, str] = {
+    "backlog": "Pick up & start work",
+    "selected for development": "Pick up & start work",
+    "in progress": "Continue development & open PR",
+    "on hold": "Follow up on SME input / blocker",
+    "qa in progress": "Waiting on PR review & merge",
+    "qa complete": "Waiting on prod release",
+}
+
 
 @dataclass(frozen=True)
 class RawJiraIssue:
@@ -102,6 +111,7 @@ def classify_jira_issue(issue: RawJiraIssue) -> WorkItem | None:
         return None
 
     lane = JIRA_STATUS_TO_LANE.get(status_low, Lane.NOT_STARTED)
+    next_action = JIRA_STATUS_TO_NEXT_ACTION.get(status_low, "Review ticket status")
     return WorkItem(
         id=f"jira:{issue.key}",
         source=Source.JIRA,
@@ -109,6 +119,7 @@ def classify_jira_issue(issue: RawJiraIssue) -> WorkItem | None:
         title=issue.summary,
         url=issue.url,
         native_status=issue.status,
+        next_action=next_action,
         subtitle=issue.key,
         key=issue.key,
         jira_key=issue.key.upper(),
@@ -268,29 +279,37 @@ def classify_my_pr(
     if pr.is_draft:
         lane = Lane.IN_PROGRESS
         native_status = "Draft"
+        next_action = "Finish draft & mark ready for review"
     elif has_conflict:
         lane = Lane.IN_PROGRESS
         native_status = "Merge Conflict"
+        next_action = "Resolve merge conflicts"
     elif ci_failing:
         lane = Lane.IN_PROGRESS
         native_status = "CI Failing"
+        next_action = "Fix failing CI checks"
     elif unresolved > 0 or has_changes_requested:
         if has_pending_review_request:
             lane = Lane.WAITING
             native_status = "Re-review Requested"
+            next_action = "Waiting on re-review"
         else:
             lane = Lane.IN_PROGRESS
             if has_changes_requested:
                 native_status = "Changes Requested"
+                next_action = "Address review feedback & re-request review"
             else:
                 noun = "Thread" if unresolved == 1 else "Threads"
                 native_status = f"{unresolved} Unresolved {noun}"
+                next_action = "Respond to unresolved threads & re-request review"
     elif has_human_approval:
         lane = Lane.DONE
         native_status = "Approved — Ready to Merge"
+        next_action = "Merge PR"
     else:
         lane = Lane.WAITING
         native_status = "Awaiting Review"
+        next_action = "Waiting on reviewer"
 
     repo_short = _short_repo(pr.repo)
     meta = _common_pr_metadata(pr, decisive, human_threads, copilot_threads)
@@ -303,6 +322,7 @@ def classify_my_pr(
         title=pr.title,
         url=pr.url,
         native_status=native_status,
+        next_action=next_action,
         subtitle=f"{repo_short}#{pr.number}",
         key=f"{repo_short}#{pr.number}",
         jira_key=jira_key,
@@ -366,17 +386,21 @@ def classify_pr_to_review(
         if requested_me or author_pushed_since_review:
             lane = Lane.IN_PROGRESS
             native_status = "Re-review Ready"
+            next_action = "Re-review new changes & approve"
         else:
             lane = Lane.WAITING
             native_status = "Waiting on Author"
+            next_action = "Waiting on author response"
     # Rule 3: Self-assigned -> actively reviewing
     elif assigned_to_me:
         lane = Lane.IN_PROGRESS
         native_status = "Reviewing"
+        next_action = "Finish review & submit feedback"
     # Rule 4: Open & unclaimed
     else:
         lane = Lane.NOT_STARTED
         native_status = "Review Requested" if requested_me else "Open for Review"
+        next_action = "Assign yourself & start review"
 
     repo_short = _short_repo(pr.repo)
     jira_key = extract_jira_key(pr.head_ref_name, pr.title)
@@ -395,6 +419,7 @@ def classify_pr_to_review(
         title=pr.title,
         url=pr.url,
         native_status=native_status,
+        next_action=next_action,
         subtitle=f"{repo_short}#{pr.number} · {pr.author}",
         key=f"{repo_short}#{pr.number}",
         jira_key=jira_key,
