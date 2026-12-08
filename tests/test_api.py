@@ -15,7 +15,8 @@ from backend.rules import RawJiraIssue, RawPullRequest, RawReview
 
 def _make_client(tmp_path: Path) -> TestClient:
     cfg = AppConfig(
-        db_path=str(tmp_path / "api.db"),
+        db_path=str(tmp_path / "cache.db"),
+        state_path=str(tmp_path / "state.yaml"),
         github=GitHubConfig(user="rfsmart-jcagle"),
     )
     app = create_app(cfg, enable_polling=False)
@@ -139,7 +140,10 @@ def test_background_prefetch_caches_in_progress_detail(tmp_path: Path) -> None:
     }
 
     mock_fetch_jira_detail = AsyncMock(return_value=fake_jira_detail)
-    cfg = AppConfig(db_path=str(tmp_path / "prefetch.db"))
+    cfg = AppConfig(
+        db_path=str(tmp_path / "prefetch.db"),
+        state_path=str(tmp_path / "state.yaml"),
+    )
     app = create_app(cfg, enable_polling=False, enable_detail_prefetch=True)
 
     with (

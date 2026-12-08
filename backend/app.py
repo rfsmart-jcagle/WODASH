@@ -39,7 +39,7 @@ def create_app(
     enable_detail_prefetch: bool | None = None,
 ) -> FastAPI:
     cfg = config or load_config()
-    store = Store(cfg.db_path)
+    store = Store(cfg.db_path, state_path=cfg.state_path)
     detail_cache = DetailCache()
     prefetch_enabled = enable_polling if enable_detail_prefetch is None else enable_detail_prefetch
 

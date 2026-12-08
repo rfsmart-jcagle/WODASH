@@ -18,7 +18,8 @@ RUN uv sync --frozen --no-dev
 
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
-ENV WODASH_DB_PATH=/data/wodash.db
+ENV WODASH_CACHE_DB_PATH=/tmp/wodash-cache.db
+ENV WODASH_STATE_PATH=/data/state.yaml
 VOLUME ["/data"]
 EXPOSE 8420
 

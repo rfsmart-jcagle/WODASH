@@ -37,7 +37,8 @@ class JiraConfig(BaseModel):
 class AppConfig(BaseModel):
     port: int = 8420
     poll_interval_seconds: int = 180
-    db_path: str = str(ROOT_DIR / "wodash.db")
+    db_path: str = "/tmp/wodash-cache.db"
+    state_path: str = str(ROOT_DIR / "data" / "state.yaml")
     github: GitHubConfig = Field(default_factory=GitHubConfig)
     jira: JiraConfig = Field(default_factory=JiraConfig)
 
@@ -51,8 +52,10 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         cfg = AppConfig()
     if env_user := get_env_value("GITHUB_USER"):
         cfg.github.user = env_user
-    if env_db := get_env_value("WODASH_DB_PATH"):
+    if env_db := get_env_value("WODASH_CACHE_DB_PATH") or get_env_value("WODASH_DB_PATH"):
         cfg.db_path = env_db
+    if env_state := get_env_value("WODASH_STATE_PATH"):
+        cfg.state_path = env_state
     return cfg
 
 

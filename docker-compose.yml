@@ -6,10 +6,8 @@ services:
     env_file:
       - .env
     environment:
-      - WODASH_DB_PATH=/data/wodash.db
+      - WODASH_CACHE_DB_PATH=/tmp/wodash-cache.db
+      - WODASH_STATE_PATH=/data/state.yaml
     volumes:
-      - wodash_data:/data
+      - ./data:/data
     restart: unless-stopped
-
-volumes:
-  wodash_data:

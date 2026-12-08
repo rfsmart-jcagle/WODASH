@@ -66,3 +66,27 @@ def test_cached_items_round_trip(tmp_path: Path) -> None:
     assert len(loaded) == 1
     assert loaded[0].id == "jira:ADR-100"
     assert loaded[0].lane == Lane.IN_PROGRESS
+
+
+def test_todos_and_urgent_persist_in_yaml_only(tmp_path: Path) -> None:
+    db_path = tmp_path / "cache.db"
+    state_path = tmp_path / "state.yaml"
+
+    store = Store(db_path, state_path=state_path)
+    created = store.create_todo(ManualTodoCreate(title="Check metrics", lane=Lane.IN_PROGRESS))
+    store.set_urgent("jira:ADR-900", True)
+    store.set_urgent(created.id, True)
+
+    assert state_path.is_file()
+    raw_yaml = state_path.read_text(encoding="utf-8")
+    assert "Check metrics" in raw_yaml
+    assert "jira:ADR-900" in raw_yaml
+
+    # Reload from a fresh SQLite cache DB -> persistent state is still intact in YAML
+    fresh_store = Store(tmp_path / "fresh-cache.db", state_path=state_path)
+    assert [t.title for t in fresh_store.list_todos(archived=False)] == ["Check metrics"]
+    assert fresh_store.list_urgent_ids() == {"jira:ADR-900", created.id}
+
+    # Deleting a todo also clears its urgent flag
+    assert fresh_store.delete_todo(created.id) is True
+    assert fresh_store.list_urgent_ids() == {"jira:ADR-900"}

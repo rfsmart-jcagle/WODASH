@@ -1,12 +1,16 @@
-"""SQLite persistence for Manual Todos and cached external work items."""
+"""YAML persistence for user state (todos & urgent flags) and SQLite cache for external items."""
 
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import tempfile
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+
+import yaml
 
 from backend.models import (
     Lane,
@@ -29,20 +33,20 @@ def _now_utc() -> datetime:
     return datetime.now(UTC)
 
 
-def _to_iso(dt: datetime | None) -> str | None:
-    return dt.isoformat() if dt is not None else None
-
-
-def _from_iso(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    return datetime.fromisoformat(value)
-
-
 class Store:
-    def __init__(self, db_path: str | Path) -> None:
+    def __init__(
+        self,
+        db_path: str | Path,
+        state_path: str | Path | None = None,
+    ) -> None:
         self.db_path = str(db_path)
+        self.state_path = (
+            Path(state_path)
+            if state_path is not None
+            else Path(self.db_path).with_name("state.yaml")
+        )
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
@@ -54,21 +58,6 @@ class Store:
         with self._connect() as conn:
             conn.execute(
                 """
-                CREATE TABLE IF NOT EXISTS manual_todos (
-                    id TEXT PRIMARY KEY,
-                    title TEXT NOT NULL,
-                    notes TEXT NOT NULL DEFAULT '',
-                    url TEXT,
-                    lane TEXT NOT NULL,
-                    archived INTEGER NOT NULL DEFAULT 0,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL,
-                    archived_at TEXT
-                )
-                """
-            )
-            conn.execute(
-                """
                 CREATE TABLE IF NOT EXISTS cached_items (
                     source TEXT PRIMARY KEY,
                     payload_json TEXT NOT NULL,
@@ -76,46 +65,59 @@ class Store:
                 )
                 """
             )
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS urgent_items (
-                    item_id TEXT PRIMARY KEY,
-                    created_at TEXT NOT NULL
-                )
-                """
-            )
+
+    # --- Persistent User State (YAML) ----------------------------------------
+
+    def _read_state(self) -> tuple[list[ManualTodo], list[str]]:
+        if not self.state_path.is_file():
+            return [], []
+        raw = yaml.safe_load(self.state_path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return [], []
+        raw_todos = raw.get("todos") or []
+        raw_urgent = raw.get("urgent") or []
+        todos = [ManualTodo.model_validate(entry) for entry in raw_todos]
+        urgent = [str(item_id) for item_id in raw_urgent]
+        return todos, urgent
+
+    def _write_state(self, todos: list[ManualTodo], urgent: list[str]) -> None:
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "urgent": sorted(set(urgent)),
+            "todos": [todo.model_dump(mode="json") for todo in todos],
+        }
+        content = yaml.safe_dump(payload, sort_keys=False, allow_unicode=True)
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(self.state_path.parent),
+            prefix=".state.",
+            suffix=".tmp",
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(content)
+            os.replace(tmp_name, self.state_path)
+        except Exception:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+            raise
 
     # --- Manual Todos --------------------------------------------------------
 
-    def _row_to_todo(self, row: sqlite3.Row) -> ManualTodo:
-        return ManualTodo(
-            id=row["id"],
-            title=row["title"],
-            notes=row["notes"],
-            url=row["url"],
-            lane=Lane(row["lane"]),
-            archived=bool(row["archived"]),
-            created_at=datetime.fromisoformat(row["created_at"]),
-            updated_at=datetime.fromisoformat(row["updated_at"]),
-            archived_at=_from_iso(row["archived_at"]),
-        )
-
     def list_todos(self, *, archived: bool = False) -> list[ManualTodo]:
-        order_col = "archived_at DESC, updated_at DESC" if archived else "updated_at DESC"
-        with self._connect() as conn:
-            rows = conn.execute(
-                f"SELECT * FROM manual_todos WHERE archived = ? ORDER BY {order_col}",
-                (1 if archived else 0,),
-            ).fetchall()
-        return [self._row_to_todo(r) for r in rows]
+        todos, _ = self._read_state()
+        filtered = [t for t in todos if t.archived is archived]
+        if archived:
+            filtered.sort(
+                key=lambda t: (t.archived_at or datetime.min.replace(tzinfo=UTC), t.updated_at),
+                reverse=True,
+            )
+        else:
+            filtered.sort(key=lambda t: t.updated_at, reverse=True)
+        return filtered
 
     def get_todo(self, todo_id: str) -> ManualTodo | None:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM manual_todos WHERE id = ?",
-                (todo_id,),
-            ).fetchone()
-        return self._row_to_todo(row) if row else None
+        todos, _ = self._read_state()
+        return next((t for t in todos if t.id == todo_id), None)
 
     def create_todo(self, payload: ManualTodoCreate) -> ManualTodo:
         now = _now_utc()
@@ -130,37 +132,31 @@ class Store:
             updated_at=now,
             archived_at=None,
         )
-        with self._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO manual_todos (
-                    id, title, notes, url, lane, archived, created_at, updated_at, archived_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    todo.id,
-                    todo.title,
-                    todo.notes,
-                    todo.url,
-                    todo.lane.value,
-                    0,
-                    todo.created_at.isoformat(),
-                    todo.updated_at.isoformat(),
-                    None,
-                ),
-            )
+        todos, urgent = self._read_state()
+        todos.append(todo)
+        self._write_state(todos, urgent)
         return todo
 
     def update_todo(self, todo_id: str, patch: ManualTodoUpdate) -> ManualTodo | None:
-        existing = self.get_todo(todo_id)
-        if existing is None:
+        todos, urgent = self._read_state()
+        idx = next((i for i, t in enumerate(todos) if t.id == todo_id), None)
+        if idx is None:
             return None
 
+        existing = todos[idx]
         now = _now_utc()
         fields_set = patch.model_fields_set
 
-        title = patch.title.strip() if "title" in fields_set and patch.title is not None else existing.title
-        notes = patch.notes.strip() if "notes" in fields_set and patch.notes is not None else existing.notes
+        title = (
+            patch.title.strip()
+            if "title" in fields_set and patch.title is not None
+            else existing.title
+        )
+        notes = (
+            patch.notes.strip()
+            if "notes" in fields_set and patch.notes is not None
+            else existing.notes
+        )
         if "url" in fields_set:
             url = patch.url.strip() if patch.url and patch.url.strip() else None
         else:
@@ -185,30 +181,18 @@ class Store:
             updated_at=now,
             archived_at=archived_at,
         )
-        with self._connect() as conn:
-            conn.execute(
-                """
-                UPDATE manual_todos
-                SET title = ?, notes = ?, url = ?, lane = ?, archived = ?, updated_at = ?, archived_at = ?
-                WHERE id = ?
-                """,
-                (
-                    updated.title,
-                    updated.notes,
-                    updated.url,
-                    updated.lane.value,
-                    1 if updated.archived else 0,
-                    updated.updated_at.isoformat(),
-                    _to_iso(updated.archived_at),
-                    updated.id,
-                ),
-            )
+        todos[idx] = updated
+        self._write_state(todos, urgent)
         return updated
 
     def delete_todo(self, todo_id: str) -> bool:
-        with self._connect() as conn:
-            cursor = conn.execute("DELETE FROM manual_todos WHERE id = ?", (todo_id,))
-        return cursor.rowcount > 0
+        todos, urgent = self._read_state()
+        remaining = [t for t in todos if t.id != todo_id]
+        if len(remaining) == len(todos):
+            return False
+        urgent = [u for u in urgent if u != todo_id]
+        self._write_state(remaining, urgent)
+        return True
 
     def todo_to_work_item(self, todo: ManualTodo) -> WorkItem:
         next_actions = {
@@ -225,7 +209,9 @@ class Store:
             url=todo.url,
             native_status=MANUAL_TODO_LANE_LABELS.get(todo.lane, todo.lane.value),
             next_action=next_actions.get(todo.lane),
-            subtitle=todo.notes[:90] + ("…" if len(todo.notes) > 90 else "") if todo.notes else None,
+            subtitle=todo.notes[:90] + ("…" if len(todo.notes) > 90 else "")
+            if todo.notes
+            else None,
             updated_at=todo.updated_at,
             metadata={
                 "notes": todo.notes,
@@ -233,7 +219,23 @@ class Store:
             },
         )
 
-    # --- Cached external source snapshots ------------------------------------
+    # --- Urgent flags (YAML) -------------------------------------------------
+
+    def list_urgent_ids(self) -> set[str]:
+        _, urgent = self._read_state()
+        return set(urgent)
+
+    def set_urgent(self, item_id: str, urgent: bool) -> bool:
+        todos, urgent_list = self._read_state()
+        urgent_set = set(urgent_list)
+        if urgent:
+            urgent_set.add(item_id)
+        else:
+            urgent_set.discard(item_id)
+        self._write_state(todos, sorted(urgent_set))
+        return urgent
+
+    # --- Cached external source snapshots (SQLite) ---------------------------
 
     def save_cached_items(self, source_key: str, items: list[WorkItem]) -> None:
         payload = json.dumps([item.model_dump(mode="json") for item in items])
@@ -260,25 +262,3 @@ class Store:
             return []
         raw_list = json.loads(row["payload_json"])
         return [WorkItem.model_validate(item) for item in raw_list]
-
-    # --- Urgent flags --------------------------------------------------------
-
-    def list_urgent_ids(self) -> set[str]:
-        with self._connect() as conn:
-            rows = conn.execute("SELECT item_id FROM urgent_items").fetchall()
-        return {row["item_id"] for row in rows}
-
-    def set_urgent(self, item_id: str, urgent: bool) -> bool:
-        with self._connect() as conn:
-            if urgent:
-                conn.execute(
-                    """
-                    INSERT INTO urgent_items (item_id, created_at)
-                    VALUES (?, ?)
-                    ON CONFLICT(item_id) DO NOTHING
-                    """,
-                    (item_id, _now_utc().isoformat()),
-                )
-            else:
-                conn.execute("DELETE FROM urgent_items WHERE item_id = ?", (item_id,))
-        return urgent

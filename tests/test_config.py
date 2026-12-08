@@ -27,15 +27,17 @@ def test_load_config_reads_github_user_from_env_file(
     assert cfg.github.user == "rfsmart-teammate"
 
 
-def test_load_config_reads_db_path_from_env(
+def test_load_config_reads_paths_from_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config_file = tmp_path / "config.json"
     config_file.write_text('{"port": 8420}\n', encoding="utf-8")
-    monkeypatch.setenv("WODASH_DB_PATH", "/data/custom.db")
+    monkeypatch.setenv("WODASH_CACHE_DB_PATH", "/tmp/custom-cache.db")
+    monkeypatch.setenv("WODASH_STATE_PATH", "/data/custom-state.yaml")
 
     cfg = load_config(config_file)
-    assert cfg.db_path == "/data/custom.db"
+    assert cfg.db_path == "/tmp/custom-cache.db"
+    assert cfg.state_path == "/data/custom-state.yaml"
 
 
 def test_github_sync_reports_clear_error_when_github_user_missing(tmp_path: Path) -> None:
