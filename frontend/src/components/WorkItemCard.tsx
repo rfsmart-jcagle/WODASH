@@ -143,11 +143,15 @@ export function WorkItemCard({
         <div className="card-submeta">
           {item.source === "jira" && (
             <>
-              {issueType && issueType !== "Task" && (
+              {issueType && issueType !== "Task" && issueType !== "Story" && (
                 <span className="meta-tag">{issueType}</span>
               )}
-              {points != null && <span className="meta-tag">{points}sp</span>}
-              {inActiveSprint && <span className="meta-tag sprint-tag">Sprint</span>}
+              {points != null && (
+                <span className="meta-tag">
+                  {points} {points === 1 ? "story point" : "story points"}
+                </span>
+              )}
+              {inActiveSprint && <span className="meta-tag sprint-tag">Current sprint</span>}
             </>
           )}
 

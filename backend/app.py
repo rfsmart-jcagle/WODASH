@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -14,6 +13,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.config import ROOT_DIR, AppConfig, load_config
+from backend.detail_cache import DetailCache
 from backend.github_client import fetch_pr_detail
 from backend.jira_client import fetch_jira_detail
 from backend.models import (
@@ -29,18 +29,42 @@ from backend.store import Store
 from backend.sync import SyncEngine
 
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
-DETAIL_CACHE_TTL_SECONDS = 60.0
 
 
 def create_app(
     config: AppConfig | None = None,
     *,
     enable_polling: bool = True,
+    enable_detail_prefetch: bool | None = None,
 ) -> FastAPI:
     cfg = config or load_config()
     store = Store(cfg.db_path)
-    engine = SyncEngine(cfg, store)
-    detail_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+    detail_cache = DetailCache()
+    prefetch_enabled = enable_polling if enable_detail_prefetch is None else enable_detail_prefetch
+
+    async def _fetch_live_detail(item: WorkItem) -> dict[str, Any]:
+        async with httpx.AsyncClient() as client:
+            if item.source == Source.JIRA and item.key:
+                return await fetch_jira_detail(item.key, cfg.jira, client)
+            if item.source in {Source.MY_PRS, Source.PRS_TO_REVIEW}:
+                repo = str(item.metadata.get("repo") or "")
+                number = int(item.metadata.get("number") or 0)
+                return await fetch_pr_detail(
+                    repo,
+                    number,
+                    client,
+                    github_user=cfg.github.user,
+                    jira_site=cfg.jira.site,
+                )
+            raise HTTPException(status_code=400, detail="Unsupported item source")
+
+    def _on_sync_complete(snapshot: DashboardSnapshot) -> None:
+        if prefetch_enabled:
+            detail_cache.schedule_warm(snapshot.items, _fetch_live_detail)
+        else:
+            detail_cache.invalidate_stale(snapshot.items)
+
+    engine = SyncEngine(cfg, store, on_sync_complete=_on_sync_complete)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -50,11 +74,13 @@ def create_app(
             yield
         finally:
             await engine.stop_background_polling()
+            await detail_cache.stop()
 
     app = FastAPI(title="WODASH", version="0.1.0", lifespan=lifespan)
     app.state.config = cfg
     app.state.store = store
     app.state.engine = engine
+    app.state.detail_cache = detail_cache
 
     app.add_middleware(
         CORSMiddleware,
@@ -115,38 +141,13 @@ def create_app(
                 },
             }
 
-        now = time.monotonic()
-        if not fresh and item_id in detail_cache:
-            cached_at, cached_detail = detail_cache[item_id]
-            if now - cached_at < DETAIL_CACHE_TTL_SECONDS:
-                return {
-                    "item": item.model_dump(mode="json"),
-                    "linked_items": linked_items,
-                    "detail": cached_detail,
-                }
-
         try:
-            async with httpx.AsyncClient() as client:
-                if item.source == Source.JIRA and item.key:
-                    detail = await fetch_jira_detail(item.key, cfg.jira, client)
-                elif item.source in {Source.MY_PRS, Source.PRS_TO_REVIEW}:
-                    repo = str(item.metadata.get("repo") or "")
-                    number = int(item.metadata.get("number") or 0)
-                    detail = await fetch_pr_detail(
-                        repo,
-                        number,
-                        client,
-                        github_user=cfg.github.user,
-                        jira_site=cfg.jira.site,
-                    )
-                else:
-                    raise HTTPException(status_code=400, detail="Unsupported item source")
+            detail = await detail_cache.get_or_fetch(item, _fetch_live_detail, fresh=fresh)
         except HTTPException:
             raise
         except Exception as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-        detail_cache[item_id] = (now, detail)
         return {
             "item": item.model_dump(mode="json"),
             "linked_items": linked_items,

@@ -46,6 +46,21 @@ def is_excluded_bot(login: str | None, exclude_logins: Iterable[str]) -> bool:
     return low.endswith("[bot]")
 
 
+IGNORED_REVIEW_REQUEST_TEAMS = frozenset({"infrastructure"})
+
+
+def is_ignored_review_request(
+    reviewer: str | None,
+    exclude_logins: Iterable[str] = (),
+) -> bool:
+    """Return True for bots, Copilot, or auto-assigned teams (e.g. Infrastructure)."""
+    if not reviewer:
+        return True
+    if reviewer.strip().lower() in IGNORED_REVIEW_REQUEST_TEAMS:
+        return True
+    return is_excluded_bot(reviewer, exclude_logins) or is_copilot_login(reviewer)
+
+
 def is_size_excluded_file(path: str) -> bool:
     low = path.lower()
     basename = low.rsplit("/", 1)[-1]
@@ -83,12 +98,12 @@ JIRA_STATUS_TO_LANE: dict[str, Lane] = {
 }
 
 JIRA_STATUS_TO_NEXT_ACTION: dict[str, str] = {
-    "backlog": "Pick up & start work",
-    "selected for development": "Pick up & start work",
-    "in progress": "Continue development & open PR",
-    "on hold": "Follow up on SME input / blocker",
-    "qa in progress": "Waiting on PR review & merge",
-    "qa complete": "Waiting on prod release",
+    "backlog": "Start work",
+    "selected for development": "Start work",
+    "in progress": "Keep working",
+    "on hold": "Wait for SME / blocker",
+    "qa in progress": "Wait for PR review",
+    "qa complete": "Wait for prod release",
 }
 
 
@@ -232,6 +247,7 @@ def _common_pr_metadata(
         "author": pr.author,
         "branch": pr.head_ref_name,
         "is_draft": pr.is_draft,
+        "last_commit_at": pr.last_commit_at.isoformat() if pr.last_commit_at else None,
         "mergeable": pr.mergeable,
         "checks_state": pr.checks_state,
         "additions": pr.additions,
@@ -270,7 +286,7 @@ def classify_my_pr(
     pending_reviewers = [
         r
         for r in pr.review_requests
-        if not is_excluded_bot(r, exclude_logins) and not is_copilot_login(r)
+        if not is_ignored_review_request(r, exclude_logins)
     ]
     has_pending_review_request = len(pending_reviewers) > 0
     has_conflict = (pr.mergeable or "").upper() == "CONFLICTING"

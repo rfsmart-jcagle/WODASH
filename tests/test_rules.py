@@ -181,6 +181,44 @@ def test_my_pr_changes_requested_moves_to_waiting_once_rerequested() -> None:
     assert classify_my_pr(pr_rerequested, ME, EXCLUDE).lane == Lane.WAITING
 
 
+@pytest.mark.parametrize("team_name", ["Infrastructure", "infrastructure"])
+def test_my_pr_infrastructure_review_request_does_not_count_for_state(team_name: str) -> None:
+    # Auto-assigned Infrastructure team should not move a PR with open comments or
+    # requested changes into Waiting / Re-review Requested.
+    pr_open_comment = _make_pr(
+        review_threads=[
+            RawReviewThread(is_resolved=False, is_outdated=False, author="rfsmart-jswingle")
+        ],
+        review_requests=[team_name],
+    )
+    item = classify_my_pr(pr_open_comment, ME, EXCLUDE)
+    assert item is not None
+    assert item.lane == Lane.IN_PROGRESS
+    assert item.native_status == "1 Open Comment"
+    assert item.metadata["pending_reviewers"] == []
+
+    pr_changes_requested = _make_pr(
+        reviews=[RawReview(author="rfsmart-nlahaise", state="CHANGES_REQUESTED", submitted_at=T0)],
+        review_requests=[team_name],
+    )
+    item2 = classify_my_pr(pr_changes_requested, ME, EXCLUDE)
+    assert item2 is not None
+    assert item2.lane == Lane.IN_PROGRESS
+    assert item2.native_status == "Changes Requested"
+    assert item2.metadata["pending_reviewers"] == []
+
+    # When a real reviewer is also requested alongside Infrastructure, it does count.
+    pr_with_human = _make_pr(
+        reviews=[RawReview(author="rfsmart-nlahaise", state="CHANGES_REQUESTED", submitted_at=T0)],
+        review_requests=[team_name, "rfsmart-nlahaise"],
+    )
+    item3 = classify_my_pr(pr_with_human, ME, EXCLUDE)
+    assert item3 is not None
+    assert item3.lane == Lane.WAITING
+    assert item3.native_status == "Re-review Requested"
+    assert item3.metadata["pending_reviewers"] == ["rfsmart-nlahaise"]
+
+
 def test_my_pr_approved_with_no_unresolved_threads_is_done() -> None:
     pr = _make_pr(
         reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T1)],

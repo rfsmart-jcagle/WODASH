@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 
 import httpx
@@ -27,9 +27,16 @@ def _now_utc() -> datetime:
 
 
 class SyncEngine:
-    def __init__(self, config: AppConfig, store: Store) -> None:
+    def __init__(
+        self,
+        config: AppConfig,
+        store: Store,
+        *,
+        on_sync_complete: Callable[[DashboardSnapshot], None] | None = None,
+    ) -> None:
         self.config = config
         self.store = store
+        self._on_sync_complete = on_sync_complete
         self._jira_items: list[WorkItem] = store.load_cached_items("jira")
         self._github_items: list[WorkItem] = store.load_cached_items("github")
         self._status = SyncStatus()
@@ -170,7 +177,10 @@ class SyncEngine:
                 github=github_state,
             )
             self.notify_subscribers()
-            return self.get_snapshot()
+            snapshot = self.get_snapshot()
+            if self._on_sync_complete is not None:
+                self._on_sync_complete(snapshot)
+            return snapshot
 
     async def _poll_loop(self) -> None:
         while True:

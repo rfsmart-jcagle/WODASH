@@ -110,3 +110,46 @@ def test_parallel_refresh_combines_and_links_jira_and_github(tmp_path: Path) -> 
             payload = detail_resp.json()
             assert payload["detail"]["body"] == "PR description"
             assert [li["id"] for li in payload["linked_items"]] == ["jira:ADR-900"]
+
+
+def test_background_prefetch_caches_in_progress_detail(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+    fake_jira = [
+        RawJiraIssue(
+            key="ADR-901",
+            summary="Active task",
+            status="In Progress",
+            url="https://rfsmart-products.atlassian.net/browse/ADR-901",
+            updated_at=now,
+        )
+    ]
+    fake_jira_detail = {
+        "kind": "jira",
+        "key": "ADR-901",
+        "summary": "Active task",
+        "status": "In Progress",
+        "issue_type": "Task",
+        "description": "Prefetched body",
+        "comments": [],
+        "labels": [],
+        "url": "https://rfsmart-products.atlassian.net/browse/ADR-901",
+    }
+
+    mock_fetch_jira_detail = AsyncMock(return_value=fake_jira_detail)
+    cfg = AppConfig(db_path=str(tmp_path / "prefetch.db"))
+    app = create_app(cfg, enable_polling=False, enable_detail_prefetch=True)
+
+    with (
+        patch("backend.sync.fetch_jira_issues", new=AsyncMock(return_value=fake_jira)),
+        patch("backend.sync.fetch_open_pull_requests", new=AsyncMock(return_value=[])),
+        patch("backend.app.fetch_jira_detail", new=mock_fetch_jira_detail),
+        TestClient(app) as client,
+    ):
+        resp = client.post("/api/refresh")
+        assert resp.status_code == 200
+
+        # Detail endpoint should serve the prefetched body without a second fetch
+        detail_resp = client.get("/api/items/jira:ADR-901/detail")
+        assert detail_resp.status_code == 200
+        assert detail_resp.json()["detail"]["description"] == "Prefetched body"
+        assert mock_fetch_jira_detail.await_count == 1

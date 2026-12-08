@@ -914,7 +914,7 @@ button.link-chip:hover {
 
 /* Item Detail Dialog */
 .detail-modal {
-  width: min(92vw, 880px);
+  width: min(92vw, 920px);
   max-height: 88vh;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -930,7 +930,7 @@ button.link-chip:hover {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 24px;
+  padding: 20px 36px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
 }
@@ -973,7 +973,7 @@ button.link-chip:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 12px 24px;
+  padding: 12px 36px;
   background: rgba(88, 166, 255, 0.06);
   border-bottom: 1px solid var(--border);
 }
@@ -1017,7 +1017,7 @@ button.link-chip:hover {
 }
 
 .detail-body {
-  padding: 22px 24px 28px;
+  padding: 24px 36px 32px;
   overflow-y: auto;
   flex: 1;
 }
@@ -1315,7 +1315,7 @@ button.link-chip:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 24px;
+  padding: 12px 36px;
   font-size: 13.5px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
@@ -1463,7 +1463,7 @@ button.link-chip:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 11px 24px;
+  padding: 11px 36px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   font-size: 12.5px;

@@ -226,14 +226,17 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
             {openCommentsLabel(openCount)}
           </span>
         );
-        const requested = detail.review_requests.length > 0;
+        const humanRequests = detail.review_requests.filter(
+          (r) => r.trim().toLowerCase() !== "infrastructure"
+        );
+        const requested = humanRequests.length > 0;
         facts.push(
           <span
             key="req"
             className={`fact-text ${requested ? "fact-text-ok" : "fact-text-warn"}`}
           >
             {requested
-              ? `Review requested (${detail.review_requests.join(", ")})`
+              ? `Review requested (${humanRequests.join(", ")})`
               : "Review not requested"}
           </span>
         );
@@ -342,7 +345,8 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
     if (detail.story_points != null) {
       facts.push(
         <span key="points" className="fact-text">
-          {detail.story_points} sp
+          {detail.story_points}{" "}
+          {detail.story_points === 1 ? "story point" : "story points"}
         </span>
       );
     }
@@ -502,7 +506,8 @@ function ReviewTimeline({
 function JiraDetailBody({ detail }: { detail: JiraDetail }) {
   return (
     <div className="detail-sections">
-      <div className="detail-description">
+      <div className="detail-block detail-description">
+        <h3>Description</h3>
         {detail.description.trim() ? (
           <MarkdownBody content={detail.description} />
         ) : (
@@ -587,7 +592,8 @@ function PrDetailBody({ item, detail }: { item: WorkItem; detail: PrDetail }) {
   return (
     <div className="detail-sections">
       {/* Unboxed GitHub-style PR description */}
-      <div className="detail-description">
+      <div className="detail-block detail-description">
+        <h3>Description</h3>
         {detail.body.trim() ? (
           <MarkdownBody content={detail.body} />
         ) : (
@@ -773,7 +779,8 @@ function TodoDetailBody({
 }) {
   return (
     <div className="detail-sections">
-      <div className="detail-description">
+      <div className="detail-block detail-description">
+        <h3>Description</h3>
         {detail.notes.trim() ? (
           <MarkdownBody content={detail.notes} />
         ) : (
@@ -960,7 +967,7 @@ export function ItemDetailDialog({
           <div className="related-bar">
             {hasJiraLinks && prDetail?.jira_key && (
               <div className="related-group">
-                <span className="related-label">Jira:</span>
+                <span className="related-label">Linked Jira issue:</span>
                 <div className="related-chips">
                   {linkedJira ? (
                     <div className="related-chip-group">
@@ -1009,7 +1016,7 @@ export function ItemDetailDialog({
             {hasPrLinks && (
               <div className="related-group">
                 <span className="related-label">
-                  {linkedPrs.length === 1 ? "PR:" : "PRs:"}
+                  {linkedPrs.length === 1 ? "Linked PR:" : "Linked PRs:"}
                 </span>
                 <div className="related-chips">
                   {linkedPrs.map((rel) => (
