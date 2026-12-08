@@ -202,6 +202,11 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
       if (detail.is_draft) {
         return null;
       }
+      const humanRequests = detail.review_requests.filter(
+        (r) => r.trim().toLowerCase() !== "infrastructure"
+      );
+      const requested = humanRequests.length > 0;
+
       if (item.lane === "done") {
         facts.push(
           <span key="approved" className="fact-text fact-text-ok">
@@ -209,7 +214,15 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
           </span>
         );
       } else if (item.lane === "waiting") {
-        return null;
+        if (requested) {
+          facts.push(
+            <span key="req" className="fact-text fact-text-ok">
+              Review requested ({humanRequests.join(", ")})
+            </span>
+          );
+        } else {
+          return null;
+        }
       } else {
         // Ready & needs action: failing CI, merge conflict, open comments, review requested/not requested
         if (ciFail) facts.push(<span key="ci">{ciFail}</span>);
@@ -228,20 +241,24 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
             {openCommentsLabel(openCount)}
           </span>
         );
-        const humanRequests = detail.review_requests.filter(
-          (r) => r.trim().toLowerCase() !== "infrastructure"
-        );
-        const requested = humanRequests.length > 0;
-        facts.push(
-          <span
-            key="req"
-            className={`fact-text ${requested ? "fact-text-ok" : "fact-text-warn"}`}
-          >
-            {requested
-              ? `Review requested (${humanRequests.join(", ")})`
-              : "Review not requested"}
-          </span>
-        );
+        const isChangesRequested =
+          item.native_status.toLowerCase() === "changes requested" ||
+          Object.values((item.metadata.reviewers as Record<string, string>) || {}).includes(
+            "CHANGES_REQUESTED"
+          );
+        if (requested) {
+          facts.push(
+            <span key="req" className="fact-text fact-text-ok">
+              Review requested ({humanRequests.join(", ")})
+            </span>
+          );
+        } else if (!isChangesRequested) {
+          facts.push(
+            <span key="req" className="fact-text fact-text-warn">
+              Review not requested
+            </span>
+          );
+        }
       }
     } else if (!detail.my_last_comment_at) {
       // PR to Review (first review): author, size, failing CI, conflict if any, open comments, age
