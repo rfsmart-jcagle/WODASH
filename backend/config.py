@@ -14,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
 class GitHubConfig(BaseModel):
-    user: str = "rfsmart-jcagle"
+    user: str = ""
     repos: list[str] = Field(
         default_factory=lambda: [
             "RF-SMART-ADRIA/ADRIA-App",
@@ -46,8 +46,12 @@ def load_config(config_path: Path | None = None) -> AppConfig:
     path = config_path or (ROOT_DIR / "config.json")
     if path.is_file():
         data = json.loads(path.read_text(encoding="utf-8"))
-        return AppConfig.model_validate(data)
-    return AppConfig()
+        cfg = AppConfig.model_validate(data)
+    else:
+        cfg = AppConfig()
+    if env_user := get_env_value("GITHUB_USER"):
+        cfg.github.user = env_user
+    return cfg
 
 
 def _parse_dotenv(path: Path) -> dict[str, str]:

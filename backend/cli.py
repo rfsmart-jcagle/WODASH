@@ -6,7 +6,7 @@ import argparse
 
 import uvicorn
 
-from backend.config import load_config
+from backend.config import ROOT_DIR, load_config
 
 
 def main() -> None:
@@ -16,6 +16,12 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=cfg.port, help=f"Port (default: {cfg.port})")
     parser.add_argument("--reload", action="store_true", help="Enable auto-reload for backend dev")
     args = parser.parse_args()
+
+    if not (ROOT_DIR / "frontend" / "dist").is_dir():
+        print(
+            "Warning: frontend/dist not found. "
+            "Run `cd frontend && npm install && npm run build` to build the UI."
+        )
 
     uvicorn.run(
         "backend.app:app",

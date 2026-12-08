@@ -9,12 +9,15 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 from backend.app import create_app
-from backend.config import AppConfig
+from backend.config import AppConfig, GitHubConfig
 from backend.rules import RawJiraIssue, RawPullRequest, RawReview
 
 
 def _make_client(tmp_path: Path) -> TestClient:
-    cfg = AppConfig(db_path=str(tmp_path / "api.db"))
+    cfg = AppConfig(
+        db_path=str(tmp_path / "api.db"),
+        github=GitHubConfig(user="rfsmart-jcagle"),
+    )
     app = create_app(cfg, enable_polling=False)
     return TestClient(app)
 

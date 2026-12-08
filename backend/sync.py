@@ -119,6 +119,10 @@ class SyncEngine:
     async def _sync_github(self, client: httpx.AsyncClient) -> SourceSyncState:
         started = time.perf_counter()
         try:
+            if not self.config.github.user:
+                raise RuntimeError(
+                    "Missing GITHUB_USER. Copy .env.example to .env and set GITHUB_USER."
+                )
             raw_prs = await fetch_open_pull_requests(self.config.github, client)
             items: list[WorkItem] = []
             for pr in raw_prs:

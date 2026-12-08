@@ -2,7 +2,6 @@
   "port": 8420,
   "poll_interval_seconds": 180,
   "github": {
-    "user": "rfsmart-jcagle",
     "repos": [
       "RF-SMART-ADRIA/ADRIA-App",
       "RF-SMART-ADRIA/ADRIA-Data",
