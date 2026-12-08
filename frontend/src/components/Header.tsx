@@ -4,6 +4,7 @@ import {
   IconLayoutGrid,
   IconPlus,
   IconRefresh,
+  IconRunSprint,
   IconTargetArrow,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
@@ -64,7 +65,7 @@ export function Header({
     <header className="header">
       <div className="header-left">
         <div className="brand">
-          <span className="brand-dot" data-connected={connected} />
+          <IconRunSprint size={20} stroke={2.1} className="brand-icon" />
           <h1>WODASH</h1>
         </div>
 
