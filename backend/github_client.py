@@ -636,6 +636,7 @@ async def fetch_pr_detail(
         "changed_files": int(pr.get("changedFiles") or 0),
         "checks_state": checks_state,
         "checks": checks,
+        "commits": _strip_dt(parsed_commits),
         "last_push_at": last_push_at,
         "comments_since_last_push": comments_since_last_push,
         "my_last_comment_at": my_last_comment_at,

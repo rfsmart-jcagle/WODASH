@@ -132,7 +132,7 @@ def test_my_pr_unresolved_copilot_thread_pulls_to_in_progress() -> None:
     item = classify_my_pr(pr, ME, EXCLUDE)
     assert item is not None
     assert item.lane == Lane.IN_PROGRESS
-    assert item.native_status == "1 Unresolved Thread"
+    assert item.native_status == "1 Open Comment"
 
 
 def test_my_pr_ignored_bot_thread_does_not_pull_to_in_progress() -> None:
@@ -248,7 +248,7 @@ def test_pr_to_review_self_assigned_is_in_progress() -> None:
     item = classify_pr_to_review(pr, ME, EXCLUDE)
     assert item is not None
     assert item.lane == Lane.IN_PROGRESS
-    assert item.native_status == "Reviewing"
+    assert item.native_status == "Currently Reviewing"
 
 
 def test_pr_to_review_waiting_after_my_review_then_in_progress_on_new_commit() -> None:
@@ -261,7 +261,7 @@ def test_pr_to_review_waiting_after_my_review_then_in_progress_on_new_commit() -
     item_waiting = classify_pr_to_review(pr_waiting, ME, EXCLUDE)
     assert item_waiting is not None
     assert item_waiting.lane == Lane.WAITING
-    assert item_waiting.native_status == "Waiting on Author"
+    assert item_waiting.native_status == "Awaiting Changes"
 
     pr_updated = _make_pr(
         author="rfsmart-nlahaise",
@@ -272,7 +272,7 @@ def test_pr_to_review_waiting_after_my_review_then_in_progress_on_new_commit() -
     item_rereview = classify_pr_to_review(pr_updated, ME, EXCLUDE)
     assert item_rereview is not None
     assert item_rereview.lane == Lane.IN_PROGRESS
-    assert item_rereview.native_status == "Re-review Ready"
+    assert item_rereview.native_status == "Changes Made"
 
 
 def test_pr_to_review_disappears_once_i_approve_unless_rerequested() -> None:

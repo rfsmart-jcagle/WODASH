@@ -299,12 +299,12 @@ def classify_my_pr(
                 native_status = "Changes Requested"
                 next_action = "Address review feedback & re-request review"
             else:
-                noun = "Thread" if unresolved == 1 else "Threads"
-                native_status = f"{unresolved} Unresolved {noun}"
-                next_action = "Respond to unresolved threads & re-request review"
+                noun = "Open Comment" if unresolved == 1 else "Open Comments"
+                native_status = f"{unresolved} {noun}"
+                next_action = "Respond to open comments & re-request review"
     elif has_human_approval:
         lane = Lane.DONE
-        native_status = "Approved — Ready to Merge"
+        native_status = "Approved"
         next_action = "Merge PR"
     else:
         lane = Lane.WAITING
@@ -385,16 +385,16 @@ def classify_pr_to_review(
         )
         if requested_me or author_pushed_since_review:
             lane = Lane.IN_PROGRESS
-            native_status = "Re-review Ready"
+            native_status = "Changes Made"
             next_action = "Re-review new changes & approve"
         else:
             lane = Lane.WAITING
-            native_status = "Waiting on Author"
+            native_status = "Awaiting Changes"
             next_action = "Waiting on author response"
     # Rule 3: Self-assigned -> actively reviewing
     elif assigned_to_me:
         lane = Lane.IN_PROGRESS
-        native_status = "Reviewing"
+        native_status = "Currently Reviewing"
         next_action = "Finish review & submit feedback"
     # Rule 4: Open & unclaimed
     else:

@@ -1,6 +1,5 @@
 import {
   IconAlertTriangle,
-  IconArrowRight,
   IconCheck,
   IconClock,
   IconExternalLink,
@@ -40,10 +39,10 @@ function badgeTone(item: WorkItem): string {
   const s = item.native_status.toLowerCase();
   if (s.includes("conflict") || s.includes("ci failing")) return "tone-red";
   if (s.includes("approved") || s.includes("qa complete")) return "tone-green";
-  if (s.includes("changes requested") || s.includes("unresolved")) return "tone-amber";
+  if (s.includes("changes requested") || s.includes("open comment")) return "tone-amber";
   if (s.includes("on hold")) return "tone-purple";
   if (s.includes("draft")) return "tone-muted";
-  if (s.includes("re-review ready") || s.includes("reviewing") || s === "in progress")
+  if (s.includes("changes made") || s.includes("currently reviewing") || s === "in progress")
     return "tone-blue";
   return "tone-neutral";
 }
@@ -156,14 +155,6 @@ export function WorkItemCard({
       </div>
 
       <div className="card-title">{item.title}</div>
-
-      {item.next_action &&
-        (item.lane === "in_progress" || (item.source === "my_prs" && item.lane === "done")) && (
-          <div className={`card-next-action ${badgeTone(item)}`}>
-            <IconArrowRight size={12} stroke={2.4} />
-            <span>{item.next_action}</span>
-          </div>
-        )}
 
       <div className="card-footer">
         <div className="card-submeta">

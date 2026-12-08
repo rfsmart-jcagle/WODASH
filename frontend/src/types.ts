@@ -129,6 +129,7 @@ export interface PrDetail {
   changed_files: number;
   checks_state: string | null;
   checks: PrCheck[];
+  commits: PrCommitSummary[];
   last_push_at: string | null;
   comments_since_last_push: PrActivityItem[];
   my_last_comment_at: string | null;

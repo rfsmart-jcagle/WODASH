@@ -827,11 +827,7 @@ a.card-title:hover {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: rgba(22, 27, 34, 0.55);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px;
-  min-height: 160px;
+  min-height: 80px;
 }
 
 /* Card enhancements */
@@ -1452,60 +1448,76 @@ button.link-chip:hover {
   gap: 14px;
 }
 
-/* At-a-glance facts row */
+/* At-a-glance facts row (plain text, no pills) */
 .glance-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
+  gap: 6px;
+  padding: 9px 20px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-muted);
 }
 
-.fact-pill {
+.glance-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  gap: 6px;
+}
+
+.glance-sep {
+  color: #484f58;
+}
+
+.fact-text {
   color: var(--text);
 }
 
-.fact-ok {
+.fact-text-ok {
   color: var(--green);
-  border-color: rgba(63, 185, 80, 0.35);
-  background: var(--green-soft);
+  font-weight: 600;
 }
 
-.fact-danger {
+.fact-text-danger {
   color: #ff7b72;
-  border-color: rgba(248, 81, 73, 0.45);
-  background: var(--red-soft);
+  font-weight: 600;
 }
 
-.fact-warn {
+.fact-text-warn {
   color: #e3b341;
-  border-color: rgba(210, 153, 34, 0.45);
-  background: var(--amber-soft);
+  font-weight: 500;
 }
 
-.fact-accent {
+.fact-text-accent {
   color: var(--accent);
-  border-color: rgba(88, 166, 255, 0.45);
-  background: var(--accent-soft);
+  font-weight: 500;
 }
 
-.fact-link {
-  color: var(--accent);
+.related-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-right: 12px;
 }
 
-.fact-link:hover {
-  text-decoration: underline;
+/* Interleaved commit line between comments */
+.timeline-commit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-left: 2px solid var(--border);
+  margin-left: 10px;
+}
+
+.timeline-commit-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 /* Unboxed GitHub-style description & Markdown */

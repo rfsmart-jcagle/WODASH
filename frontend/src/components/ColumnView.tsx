@@ -25,8 +25,8 @@ const SOURCE_ORDER: Record<Source, number> = {
 function urgencyScore(item: WorkItem): number {
   const s = item.native_status.toLowerCase();
   if (s.includes("conflict") || s.includes("ci failing")) return 0;
-  if (s.includes("changes requested") || s.includes("unresolved")) return 1;
-  if (s.includes("re-review ready") || s.includes("approved")) return 2;
+  if (s.includes("changes requested") || s.includes("open comment")) return 1;
+  if (s.includes("changes made") || s.includes("approved")) return 2;
   return 3;
 }
 
@@ -46,10 +46,28 @@ export function ColumnView({
     ? LANES.filter((lane) => lane.id !== "not_started")
     : LANES;
 
+  const openPrIds = new Set(
+    items
+      .filter((i) => i.source === "my_prs" || i.source === "prs_to_review")
+      .map((i) => i.id)
+  );
+
+  // Hide QA In Progress Jira tickets when a corresponding open PR exists
+  const baseItems = items.filter((item) => {
+    if (
+      item.source === "jira" &&
+      item.native_status.toLowerCase() === "qa in progress" &&
+      item.linked_ids.some((lid) => openPrIds.has(lid))
+    ) {
+      return false;
+    }
+    return true;
+  });
+
   const filteredItems =
     sourceFilter === "all"
-      ? items
-      : items.filter((item) => item.source === sourceFilter);
+      ? baseItems
+      : baseItems.filter((item) => item.source === sourceFilter);
 
   const visibleCount = filteredItems.filter(
     (item) => !startedOnly || item.lane !== "not_started"
@@ -66,11 +84,11 @@ export function ColumnView({
           >
             All
             <span className="chip-count">
-              {items.filter((i) => !startedOnly || i.lane !== "not_started").length}
+              {baseItems.filter((i) => !startedOnly || i.lane !== "not_started").length}
             </span>
           </button>
           {SOURCES.map((src) => {
-            const count = items.filter(
+            const count = baseItems.filter(
               (i) => i.source === src.id && (!startedOnly || i.lane !== "not_started")
             ).length;
             return (
