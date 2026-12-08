@@ -22,6 +22,7 @@ from backend.models import (
     ManualTodoCreate,
     ManualTodoUpdate,
     Source,
+    UrgentUpdate,
     WorkItem,
 )
 from backend.rules import is_focus_item
@@ -153,6 +154,12 @@ def create_app(
             "linked_items": linked_items,
             "detail": detail,
         }
+
+    @app.patch("/api/items/{item_id:path}/urgent")
+    async def set_item_urgent(item_id: str, payload: UrgentUpdate) -> dict[str, Any]:
+        urgent = store.set_urgent(item_id, payload.urgent)
+        engine.notify_subscribers()
+        return {"id": item_id, "urgent": urgent}
 
     @app.get("/api/events")
     async def sse_events() -> StreamingResponse:

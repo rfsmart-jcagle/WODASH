@@ -11,6 +11,8 @@
   --green-soft: rgba(63, 185, 80, 0.15);
   --amber: #d29922;
   --amber-soft: rgba(210, 153, 34, 0.16);
+  --orange: #f0883e;
+  --orange-soft: rgba(240, 136, 62, 0.18);
   --purple: #bc8cff;
   --purple-soft: rgba(188, 140, 255, 0.16);
   --red: #f85149;
@@ -278,10 +280,10 @@ a {
   background: rgba(22, 27, 34, 0.55);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 10px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   min-height: 76px;
 }
 
@@ -796,6 +798,27 @@ a.card-title:hover {
   color: var(--text);
 }
 
+.filter-chip-urgent.active {
+  background: var(--orange-soft);
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.icon-urgent {
+  color: var(--orange);
+}
+
+.wodash-tooltip {
+  z-index: 100;
+  background-color: #21262d !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border);
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  padding: 5px 9px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
 .chip-count {
   font-size: 11px;
   color: var(--text-muted);
@@ -821,8 +844,20 @@ a.card-title:hover {
 .column-cards {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   min-height: 80px;
+}
+
+.column-cards .card {
+  padding: 10px 14px;
+  gap: 7px;
+  margin-block: 2px;
+}
+
+.grid-cell .card {
+  padding: 16px 14px;
+  gap: 10px;
+  margin-block: 2px;
 }
 
 /* Card enhancements */
@@ -889,6 +924,50 @@ button.link-chip:hover {
 .copilot-tag {
   color: var(--purple);
   background: var(--purple-soft);
+}
+
+.urgent-tag {
+  color: var(--orange);
+  background: var(--orange-soft);
+  font-weight: 600;
+}
+
+.urgent-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.urgent-toggle:hover {
+  border-color: #46505e;
+  color: var(--text);
+}
+
+.urgent-toggle input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--orange);
+  cursor: pointer;
+}
+
+.urgent-toggle-checked {
+  color: var(--orange);
+  border-color: rgba(240, 136, 62, 0.55);
+  background: var(--orange-soft);
+}
+
+.urgent-toggle-checked:hover {
+  color: var(--orange);
+  border-color: var(--orange);
 }
 
 .size-badge {

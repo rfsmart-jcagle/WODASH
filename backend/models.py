@@ -35,8 +35,13 @@ class WorkItem(BaseModel):
     key: str | None = None  # e.g. ADR-123 or repo#45
     jira_key: str | None = None  # extracted ADR-### for cross-linking
     linked_ids: list[str] = Field(default_factory=list)
+    urgent: bool = False
     updated_at: datetime | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class UrgentUpdate(BaseModel):
+    urgent: bool
 
 
 class ManualTodoCreate(BaseModel):

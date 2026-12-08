@@ -1,5 +1,7 @@
 export type Source = "jira" | "my_prs" | "prs_to_review" | "manual_todos";
 
+export type ColumnFilter = Source | "all" | "urgent";
+
 export type Lane = "not_started" | "in_progress" | "waiting" | "done";
 
 export type ViewMode = "column" | "grid" | "focus";
@@ -16,6 +18,7 @@ export interface WorkItem {
   key: string | null;
   jira_key: string | null;
   linked_ids: string[];
+  urgent: boolean;
   updated_at: string | null;
   metadata: Record<string, unknown>;
 }

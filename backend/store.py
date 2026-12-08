@@ -75,6 +75,14 @@ class Store:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS urgent_items (
+                    item_id TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
 
     # --- Manual Todos --------------------------------------------------------
 
@@ -251,3 +259,25 @@ class Store:
             return []
         raw_list = json.loads(row["payload_json"])
         return [WorkItem.model_validate(item) for item in raw_list]
+
+    # --- Urgent flags --------------------------------------------------------
+
+    def list_urgent_ids(self) -> set[str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT item_id FROM urgent_items").fetchall()
+        return {row["item_id"] for row in rows}
+
+    def set_urgent(self, item_id: str, urgent: bool) -> bool:
+        with self._connect() as conn:
+            if urgent:
+                conn.execute(
+                    """
+                    INSERT INTO urgent_items (item_id, created_at)
+                    VALUES (?, ?)
+                    ON CONFLICT(item_id) DO NOTHING
+                    """,
+                    (item_id, _now_utc().isoformat()),
+                )
+            else:
+                conn.execute("DELETE FROM urgent_items WHERE item_id = ?", (item_id,))
+        return urgent

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Tooltip } from "react-tooltip";
 import {
   createTodo,
   deleteTodo,
   fetchSnapshot,
+  setItemUrgent,
   subscribeSnapshots,
   triggerRefresh,
   updateTodo,
@@ -16,9 +18,9 @@ import { ItemDetailDialog } from "./components/ItemDetailDialog";
 import { TodoModal } from "./components/TodoModal";
 import {
   isFocusItem,
+  type ColumnFilter,
   type DashboardSnapshot,
   type Lane,
-  type Source,
   type ViewMode,
   type WorkItem,
 } from "./types";
@@ -40,7 +42,7 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [view, setView] = useState<ViewMode>("column");
   const [startedOnly, setStartedOnly] = useState(false);
-  const [sourceFilter, setSourceFilter] = useState<Source | "all">("all");
+  const [sourceFilter, setSourceFilter] = useState<ColumnFilter>("all");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<WorkItem | null>(null);
@@ -106,6 +108,14 @@ export default function App() {
 
   const handleDeleteTodo = useCallback(async (id: string) => {
     await deleteTodo(id);
+  }, []);
+
+  const handleToggleUrgent = useCallback(async (id: string, urgent: boolean) => {
+    setSnapshot((prev) => ({
+      ...prev,
+      items: prev.items.map((item) => (item.id === id ? { ...item, urgent } : item)),
+    }));
+    await setItemUrgent(id, urgent);
   }, []);
 
   const syncErrors: string[] = [];
@@ -196,6 +206,7 @@ export default function App() {
           setEditingTodo(item);
           setTodoModalOpen(true);
         }}
+        onToggleUrgent={handleToggleUrgent}
       />
 
       <TodoModal
@@ -212,6 +223,8 @@ export default function App() {
         onRestore={handleRestoreTodo}
         onDelete={handleDeleteTodo}
       />
+
+      <Tooltip id="wodash-tooltip" className="wodash-tooltip" delayShow={150} />
     </div>
   );
 }

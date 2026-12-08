@@ -97,7 +97,11 @@ export function Header({
         </nav>
 
         {(view === "column" || view === "grid") && (
-          <label className="toggle-pill" title="Hide Not Started column to focus on active work">
+          <label
+            className="toggle-pill"
+            data-tooltip-id="wodash-tooltip"
+            data-tooltip-content="Hide Not Started column to focus on active work"
+          >
             <input
               type="checkbox"
               checked={startedOnly}

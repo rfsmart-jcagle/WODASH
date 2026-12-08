@@ -1,4 +1,5 @@
 import {
+  IconAlertHexagon,
   IconAlertTriangle,
   IconCheck,
   IconClock,
@@ -87,7 +88,8 @@ export function WorkItemCard({
             <button
               type="button"
               className={`link-chip ${hasLinks ? "link-chip-active" : ""}`}
-              title={
+              data-tooltip-id="wodash-tooltip"
+              data-tooltip-content={
                 hasLinks
                   ? `Open linked ${item.jira_key} in WODASH`
                   : `References ${item.jira_key}`
@@ -107,7 +109,8 @@ export function WorkItemCard({
             <button
               type="button"
               className="link-chip link-chip-active"
-              title="Open linked PR in WODASH"
+              data-tooltip-id="wodash-tooltip"
+              data-tooltip-content="Open linked PR in WODASH"
               onClick={(e) => {
                 e.stopPropagation();
                 onSelectItem(item.linked_ids[0]);
@@ -127,7 +130,8 @@ export function WorkItemCard({
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              title="Open in new tab"
+              data-tooltip-id="wodash-tooltip"
+              data-tooltip-content="Open in new tab"
               onClick={(e) => e.stopPropagation()}
             >
               <PlatformBrandIcon source={item.source} url={item.url} size={13} />
@@ -141,6 +145,15 @@ export function WorkItemCard({
 
       <div className="card-footer">
         <div className="card-submeta">
+          {item.urgent && (
+            <span
+              className="meta-tag urgent-tag"
+              data-tooltip-id="wodash-tooltip"
+              data-tooltip-content="Urgent"
+            >
+              <IconAlertHexagon size={11} stroke={2.2} /> Urgent
+            </span>
+          )}
           {item.source === "jira" && (
             <>
               {issueType && issueType !== "Task" && issueType !== "Story" && (
@@ -162,30 +175,44 @@ export function WorkItemCard({
                   {sizeBadge && (
                     <span
                       className={`meta-tag size-badge size-${sizeBadge.toLowerCase()}`}
-                      title={`+${sizedAdd} / -${sizedDel} (excluding tests & lockfiles)`}
+                      data-tooltip-id="wodash-tooltip"
+                      data-tooltip-content={`+${sizedAdd} / -${sizedDel} (excluding tests & lockfiles)`}
                     >
                       {sizeBadge}
                     </span>
                   )}
                   {checksState === "SUCCESS" && (
-                    <span className="meta-tag ok-tag" title="CI checks passing">
+                    <span
+                      className="meta-tag ok-tag"
+                      data-tooltip-id="wodash-tooltip"
+                      data-tooltip-content="CI checks passing"
+                    >
                       <IconCheck size={11} /> CI
                     </span>
                   )}
                   {(checksState === "FAILURE" || checksState === "ERROR") && (
-                    <span className="meta-tag danger-tag" title="CI checks failing">
+                    <span
+                      className="meta-tag danger-tag"
+                      data-tooltip-id="wodash-tooltip"
+                      data-tooltip-content="CI checks failing"
+                    >
                       <IconX size={11} /> CI
                     </span>
                   )}
                   {(checksState === "PENDING" || checksState === "EXPECTED") && (
-                    <span className="meta-tag warn-tag" title="CI checks running">
+                    <span
+                      className="meta-tag warn-tag"
+                      data-tooltip-id="wodash-tooltip"
+                      data-tooltip-content="CI checks running"
+                    >
                       <IconClock size={11} /> CI
                     </span>
                   )}
                   {humanThreads > 0 && (
                     <span
                       className="meta-tag warn-tag"
-                      title={`${humanThreads} unresolved human thread(s)`}
+                      data-tooltip-id="wodash-tooltip"
+                      data-tooltip-content={`${humanThreads} unresolved human thread(s)`}
                     >
                       <IconMessageCircle size={11} /> {humanThreads}
                     </span>
@@ -193,7 +220,8 @@ export function WorkItemCard({
                   {copilotThreads > 0 && (
                     <span
                       className="meta-tag copilot-tag"
-                      title={`${copilotThreads} unresolved Copilot thread(s)`}
+                      data-tooltip-id="wodash-tooltip"
+                      data-tooltip-content={`${copilotThreads} unresolved Copilot thread(s)`}
                     >
                       <IconRobot size={11} /> {copilotThreads}
                     </span>
@@ -201,7 +229,11 @@ export function WorkItemCard({
                 </>
               )}
               {mergeable === "CONFLICTING" && (
-                <span className="meta-tag danger-tag" title="Merge conflict">
+                <span
+                  className="meta-tag danger-tag"
+                  data-tooltip-id="wodash-tooltip"
+                  data-tooltip-content="Merge conflict"
+                >
                   <IconAlertTriangle size={11} /> Conflict
                 </span>
               )}
@@ -223,7 +255,8 @@ export function WorkItemCard({
                   type="button"
                   className={`mini-btn ${item.lane === target.id ? "mini-btn-active" : ""}`}
                   onClick={() => onMoveTodo?.(item.id, target.id)}
-                  title={`Move to ${target.short}`}
+                  data-tooltip-id="wodash-tooltip"
+                  data-tooltip-content={`Move to ${target.short}`}
                 >
                   {target.short}
                 </button>
@@ -241,7 +274,8 @@ export function WorkItemCard({
                 type="button"
                 className="mini-btn mini-btn-done"
                 onClick={() => onArchiveTodo?.(item.id)}
-                title="Finish and move to Archive"
+                data-tooltip-id="wodash-tooltip"
+                data-tooltip-content="Finish and move to Archive"
               >
                 Finish ✓
               </button>

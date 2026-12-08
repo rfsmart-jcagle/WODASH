@@ -1,4 +1,5 @@
 import {
+  IconAlertHexagon,
   IconAlertTriangle,
   IconArrowRight,
   IconClock,
@@ -34,6 +35,7 @@ interface ItemDetailDialogProps {
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
   onEditTodo: (item: WorkItem) => void;
+  onToggleUrgent: (id: string, urgent: boolean) => Promise<void> | void;
 }
 
 function formatDate(iso: string | null): string {
@@ -846,6 +848,7 @@ export function ItemDetailDialog({
   onMoveTodo,
   onArchiveTodo,
   onEditTodo,
+  onToggleUrgent,
 }: ItemDetailDialogProps) {
   const [data, setData] = useState<ItemDetailResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -934,10 +937,35 @@ export function ItemDetailDialog({
                 className="btn btn-secondary btn-icon"
                 onClick={() => load(itemId, true)}
                 disabled={loading}
-                title="Refresh live details"
+                data-tooltip-id="wodash-tooltip"
+                data-tooltip-content="Refresh live details"
               >
                 <IconRefresh size={14} className={loading ? "spin" : ""} />
               </button>
+            )}
+            {item && (
+              <label
+                className={`urgent-toggle ${item.urgent ? "urgent-toggle-checked" : ""}`}
+                data-tooltip-id="wodash-tooltip"
+                data-tooltip-content="Urgent"
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(item.urgent)}
+                  onChange={(e) => {
+                    const nextUrgent = e.target.checked;
+                    setData((prev) =>
+                      prev ? { ...prev, item: { ...prev.item, urgent: nextUrgent } } : prev
+                    );
+                    Promise.resolve(onToggleUrgent(item.id, nextUrgent)).catch(() => {
+                      setData((prev) =>
+                        prev ? { ...prev, item: { ...prev.item, urgent: !nextUrgent } } : prev
+                      );
+                    });
+                  }}
+                />
+                <IconAlertHexagon size={15} stroke={2} />
+              </label>
             )}
             {item?.url && (
               <a
@@ -951,9 +979,6 @@ export function ItemDetailDialog({
                 <IconExternalLink size={13} />
               </a>
             )}
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-              ✕
-            </button>
           </div>
         </div>
 
@@ -982,7 +1007,8 @@ export function ItemDetailDialog({
                         type="button"
                         className="related-chip"
                         onClick={() => onNavigateItem(linkedJira.id)}
-                        title="View Jira ticket in WODASH"
+                        data-tooltip-id="wodash-tooltip"
+                        data-tooltip-content="View Jira ticket in WODASH"
                       >
                         <ItemIcon item={linkedJira} size={14} />
                         <span className="mono">{linkedJira.key}</span>
@@ -994,7 +1020,8 @@ export function ItemDetailDialog({
                           href={prDetail.jira_url || linkedJira.url || undefined}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Open ${linkedJira.key || prDetail.jira_key} in Jira`}
+                          data-tooltip-id="wodash-tooltip"
+                          data-tooltip-content={`Open ${linkedJira.key || prDetail.jira_key} in Jira`}
                         >
                           <PlatformBrandIcon source="jira" size={13} />
                           <IconExternalLink size={11} />
@@ -1008,7 +1035,8 @@ export function ItemDetailDialog({
                         href={prDetail.jira_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`Open ${prDetail.jira_key} in Jira`}
+                        data-tooltip-id="wodash-tooltip"
+                        data-tooltip-content={`Open ${prDetail.jira_key} in Jira`}
                       >
                         <PlatformBrandIcon source="jira" size={14} className="icon-jira" />
                         <span className="mono">{prDetail.jira_key}</span>
@@ -1032,7 +1060,8 @@ export function ItemDetailDialog({
                         type="button"
                         className="related-chip"
                         onClick={() => onNavigateItem(rel.id)}
-                        title="View PR in WODASH"
+                        data-tooltip-id="wodash-tooltip"
+                        data-tooltip-content="View PR in WODASH"
                       >
                         <ItemIcon item={rel} size={14} />
                         <span className="mono">{rel.key || rel.title}</span>
@@ -1044,7 +1073,8 @@ export function ItemDetailDialog({
                           href={rel.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Open ${rel.key} on GitHub`}
+                          data-tooltip-id="wodash-tooltip"
+                          data-tooltip-content={`Open ${rel.key} on GitHub`}
                         >
                           <PlatformBrandIcon source={rel.source} url={rel.url} size={13} />
                           <IconExternalLink size={11} />

@@ -54,7 +54,11 @@ class SyncEngine:
             for todo in self.store.list_todos(archived=False)
         ]
         archived_todos = self.store.list_todos(archived=True)
-        combined = link_work_items([*self._jira_items, *self._github_items, *active_todos])
+        urgent_ids = self.store.list_urgent_ids()
+        combined = [
+            item.model_copy(update={"urgent": item.id in urgent_ids})
+            for item in link_work_items([*self._jira_items, *self._github_items, *active_todos])
+        ]
         return DashboardSnapshot(
             items=combined,
             archived_todos=archived_todos,

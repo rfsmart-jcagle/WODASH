@@ -1,12 +1,20 @@
-import { LANES, SOURCES, type Lane, type Source, type WorkItem } from "../types";
+import { IconAlertHexagon } from "@tabler/icons-react";
+import {
+  LANES,
+  SOURCES,
+  type ColumnFilter,
+  type Lane,
+  type Source,
+  type WorkItem,
+} from "../types";
 import { SourceIcon } from "./ItemIcon";
 import { WorkItemCard } from "./WorkItemCard";
 
 interface ColumnViewProps {
   items: WorkItem[];
   startedOnly: boolean;
-  sourceFilter: Source | "all";
-  onChangeSourceFilter: (source: Source | "all") => void;
+  sourceFilter: ColumnFilter;
+  onChangeSourceFilter: (source: ColumnFilter) => void;
   onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
@@ -63,7 +71,13 @@ export function ColumnView({
   const filteredItems =
     sourceFilter === "all"
       ? baseItems
-      : baseItems.filter((item) => item.source === sourceFilter);
+      : sourceFilter === "urgent"
+        ? baseItems.filter((item) => item.urgent)
+        : baseItems.filter((item) => item.source === sourceFilter);
+
+  const urgentCount = baseItems.filter(
+    (i) => i.urgent && (!startedOnly || i.lane !== "not_started")
+  ).length;
 
   const visibleCount = filteredItems.filter(
     (item) => !startedOnly || item.lane !== "not_started"
@@ -100,6 +114,15 @@ export function ColumnView({
               </button>
             );
           })}
+          <button
+            type="button"
+            className={`filter-chip filter-chip-urgent ${sourceFilter === "urgent" ? "active" : ""}`}
+            onClick={() => onChangeSourceFilter("urgent")}
+          >
+            <IconAlertHexagon size={14} stroke={2} className="item-icon icon-urgent" />
+            Urgent
+            <span className="chip-count">{urgentCount}</span>
+          </button>
         </div>
         <span className="filter-summary">
           Showing {visibleCount} {visibleCount === 1 ? "item" : "items"}

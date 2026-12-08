@@ -85,27 +85,43 @@ export function ItemIcon({ item, size = 15 }: ItemIconProps) {
     const issueType = String(item.metadata.issue_type || "").toLowerCase();
     if (issueType === "bug") {
       return (
-        <span title="Jira Bug" className="icon-wrap">
+        <span
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content="Jira Bug"
+          className="icon-wrap"
+        >
           <IconBug size={size} stroke={1.9} className="item-icon icon-bug" />
         </span>
       );
     }
     if (issueType === "epic") {
       return (
-        <span title="Jira Epic" className="icon-wrap">
+        <span
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content="Jira Epic"
+          className="icon-wrap"
+        >
           <IconBolt size={size} stroke={1.9} className="item-icon icon-epic" />
         </span>
       );
     }
     if (issueType === "story") {
       return (
-        <span title="Jira Story" className="icon-wrap">
+        <span
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content="Jira Story"
+          className="icon-wrap"
+        >
           <IconBookmark size={size} stroke={1.9} className="item-icon icon-story" />
         </span>
       );
     }
     return (
-      <span title={`Jira ${item.metadata.issue_type || "Task"}`} className="icon-wrap">
+      <span
+        data-tooltip-id="wodash-tooltip"
+        data-tooltip-content={`Jira ${item.metadata.issue_type || "Task"}`}
+        className="icon-wrap"
+      >
         <IconSquareCheck size={size} stroke={1.9} className="item-icon icon-jira" />
       </span>
     );
@@ -114,20 +130,32 @@ export function ItemIcon({ item, size = 15 }: ItemIconProps) {
   if (item.source === "my_prs") {
     if (item.metadata.is_draft) {
       return (
-        <span title="Draft PR" className="icon-wrap">
+        <span
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content="Draft PR"
+          className="icon-wrap"
+        >
           <IconGitPullRequestDraft size={size} stroke={1.9} className="item-icon icon-draft" />
         </span>
       );
     }
     if (item.lane === "done") {
       return (
-        <span title="Approved PR — Ready to Merge" className="icon-wrap">
+        <span
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content="Approved PR — Ready to Merge"
+          className="icon-wrap"
+        >
           <IconGitMerge size={size} stroke={1.9} className="item-icon icon-approved" />
         </span>
       );
     }
     return (
-      <span title="My PR" className="icon-wrap">
+      <span
+        data-tooltip-id="wodash-tooltip"
+        data-tooltip-content="My PR"
+        className="icon-wrap"
+      >
         <IconGitPullRequest size={size} stroke={1.9} className="item-icon icon-my-pr" />
       </span>
     );
@@ -135,14 +163,22 @@ export function ItemIcon({ item, size = 15 }: ItemIconProps) {
 
   if (item.source === "prs_to_review") {
     return (
-      <span title="PR to Review" className="icon-wrap">
+      <span
+        data-tooltip-id="wodash-tooltip"
+        data-tooltip-content="PR to Review"
+        className="icon-wrap"
+      >
         <IconEye size={size} stroke={1.9} className="item-icon icon-review" />
       </span>
     );
   }
 
   return (
-    <span title="Manual Todo" className="icon-wrap">
+    <span
+      data-tooltip-id="wodash-tooltip"
+      data-tooltip-content="Manual Todo"
+      className="icon-wrap"
+    >
       <IconChecklist size={size} stroke={1.9} className="item-icon icon-todo" />
     </span>
   );

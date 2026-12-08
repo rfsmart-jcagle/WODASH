@@ -73,6 +73,19 @@ export async function deleteTodo(id: string): Promise<void> {
   if (!res.ok) throw new Error(`Failed to delete todo (${res.status})`);
 }
 
+export async function setItemUrgent(
+  itemId: string,
+  urgent: boolean
+): Promise<{ id: string; urgent: boolean }> {
+  const res = await fetch(`/api/items/${encodeURIComponent(itemId)}/urgent`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ urgent }),
+  });
+  if (!res.ok) throw new Error(`Failed to update urgent state (${res.status})`);
+  return res.json();
+}
+
 export function subscribeSnapshots(
   onSnapshot: (snapshot: DashboardSnapshot) => void,
   onConnectionChange?: (connected: boolean) => void

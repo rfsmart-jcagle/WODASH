@@ -156,3 +156,29 @@ def test_background_prefetch_caches_in_progress_detail(tmp_path: Path) -> None:
         assert detail_resp.status_code == 200
         assert detail_resp.json()["detail"]["description"] == "Prefetched body"
         assert mock_fetch_jira_detail.await_count == 1
+
+
+def test_urgent_flag_persists_across_snapshot_and_detail(tmp_path: Path) -> None:
+    with _make_client(tmp_path) as client:
+        todo = client.post(
+            "/api/todos",
+            json={"title": "Hotfix production issue", "lane": "in_progress"},
+        ).json()
+        item_id = todo["id"]
+
+        snap_before = client.get("/api/snapshot").json()
+        assert snap_before["items"][0]["urgent"] is False
+
+        resp = client.patch(f"/api/items/{item_id}/urgent", json={"urgent": True})
+        assert resp.status_code == 200
+        assert resp.json() == {"id": item_id, "urgent": True}
+
+        snap_after = client.get("/api/snapshot").json()
+        assert snap_after["items"][0]["urgent"] is True
+
+        detail = client.get(f"/api/items/{item_id}/detail").json()
+        assert detail["item"]["urgent"] is True
+
+        resp_off = client.patch(f"/api/items/{item_id}/urgent", json={"urgent": False})
+        assert resp_off.status_code == 200
+        assert client.get("/api/snapshot").json()["items"][0]["urgent"] is False
