@@ -307,8 +307,8 @@ def classify_my_pr(
     elif unresolved > 0 or has_changes_requested:
         if has_pending_review_request:
             lane = Lane.WAITING
-            native_status = "Re-review Requested"
-            next_action = "Wait on re-review"
+            native_status = "Awaiting Re-review"
+            next_action = "Wait for re-review"
         else:
             lane = Lane.IN_PROGRESS
             if has_changes_requested:
