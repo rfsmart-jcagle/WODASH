@@ -45,10 +45,28 @@ const EMPTY_SNAPSHOT: DashboardSnapshot = {
   },
 };
 
+const STORAGE_KEY_SHOW_NOT_STARTED = "wodash_show_not_started";
+const STORAGE_KEY_SHOW_DONE = "wodash_show_done";
+
+function readStoredBoolean(key: string, defaultValue: boolean): boolean {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return defaultValue;
+    return raw === "true";
+  } catch {
+    return defaultValue;
+  }
+}
+
 export default function App() {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(EMPTY_SNAPSHOT);
   const [view, setView] = useState<ViewMode>("column");
-  const [startedOnly, setStartedOnly] = useState(false);
+  const [showNotStarted, setShowNotStarted] = useState<boolean>(() =>
+    readStoredBoolean(STORAGE_KEY_SHOW_NOT_STARTED, true)
+  );
+  const [showDone, setShowDone] = useState<boolean>(() =>
+    readStoredBoolean(STORAGE_KEY_SHOW_DONE, true)
+  );
   const [sourceFilter, setSourceFilter] = useState<ColumnFilter>("all");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -56,6 +74,22 @@ export default function App() {
   const [editingTodo, setEditingTodo] = useState<WorkItem | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_SHOW_NOT_STARTED, String(showNotStarted));
+    } catch {
+      // ignore storage errors
+    }
+  }, [showNotStarted]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_SHOW_DONE, String(showDone));
+    } catch {
+      // ignore storage errors
+    }
+  }, [showDone]);
 
   useEffect(() => {
     fetchSnapshot().then(setSnapshot).catch(() => {});
@@ -226,8 +260,10 @@ export default function App() {
       <Header
         view={view}
         onChangeView={setView}
-        startedOnly={startedOnly}
-        onToggleStartedOnly={() => setStartedOnly((prev) => !prev)}
+        showNotStarted={showNotStarted}
+        onToggleShowNotStarted={() => setShowNotStarted((prev) => !prev)}
+        showDone={showDone}
+        onToggleShowDone={() => setShowDone((prev) => !prev)}
         focusCount={focusCount}
         archivedCount={snapshot.archived_todos.length}
         onOpenSearch={() => setSearchOpen(true)}
@@ -251,7 +287,8 @@ export default function App() {
         {view === "column" && (
           <ColumnView
             items={snapshot.items}
-            startedOnly={startedOnly}
+            showNotStarted={showNotStarted}
+            showDone={showDone}
             sourceFilter={sourceFilter}
             onChangeSourceFilter={setSourceFilter}
             onSelectItem={setSelectedItemId}
@@ -267,7 +304,8 @@ export default function App() {
         {view === "grid" && (
           <GridView
             items={snapshot.items}
-            startedOnly={startedOnly}
+            showNotStarted={showNotStarted}
+            showDone={showDone}
             onSelectItem={setSelectedItemId}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}

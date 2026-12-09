@@ -41,7 +41,8 @@ function renderFilterIcon(source: Source) {
 
 interface ColumnViewProps {
   items: WorkItem[];
-  startedOnly: boolean;
+  showNotStarted: boolean;
+  showDone: boolean;
   sourceFilter: ColumnFilter;
   onChangeSourceFilter: (source: ColumnFilter) => void;
   onSelectItem: (id: string) => void;
@@ -52,7 +53,8 @@ interface ColumnViewProps {
 
 export function ColumnView({
   items,
-  startedOnly,
+  showNotStarted,
+  showDone,
   sourceFilter,
   onChangeSourceFilter,
   onSelectItem,
@@ -62,9 +64,10 @@ export function ColumnView({
 }: ColumnViewProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
 
-  const visibleLanes = startedOnly
-    ? LANES.filter((lane) => lane.id !== "not_started")
-    : LANES;
+  const isLaneVisible = (lane: Lane) =>
+    (showNotStarted || lane !== "not_started") && (showDone || lane !== "done");
+
+  const visibleLanes = LANES.filter((lane) => isLaneVisible(lane.id));
 
   const openPrIds = new Set(
     items
@@ -94,16 +97,14 @@ export function ColumnView({
           : baseItems.filter((item) => item.source === sourceFilter);
 
   const urgentCount = baseItems.filter(
-    (i) => i.urgent && (!startedOnly || i.lane !== "not_started")
+    (i) => i.urgent && isLaneVisible(i.lane)
   ).length;
 
   const iceboxCount = baseItems.filter(
-    (i) => i.icebox && (!startedOnly || i.lane !== "not_started")
+    (i) => i.icebox && isLaneVisible(i.lane)
   ).length;
 
-  const visibleCount = filteredItems.filter(
-    (item) => !startedOnly || item.lane !== "not_started"
-  ).length;
+  const visibleCount = filteredItems.filter((item) => isLaneVisible(item.lane)).length;
 
   return (
     <section className="column-view">
@@ -117,12 +118,12 @@ export function ColumnView({
             <IconAsterisk size={14} stroke={2.1} className="item-icon icon-all" />
             All
             <span className="chip-count">
-              {baseItems.filter((i) => !startedOnly || i.lane !== "not_started").length}
+              {baseItems.filter((i) => isLaneVisible(i.lane)).length}
             </span>
           </button>
           {SOURCES.map((src) => {
             const count = baseItems.filter(
-              (i) => i.source === src.id && (!startedOnly || i.lane !== "not_started")
+              (i) => i.source === src.id && isLaneVisible(i.lane)
             ).length;
             return (
               <button
@@ -175,8 +176,9 @@ export function ColumnView({
 
       <div
         className="columns-grid"
+        data-visible-cols={visibleLanes.length}
         style={{
-          gridTemplateColumns: `repeat(${visibleLanes.length}, minmax(260px, 1fr))`,
+          gridTemplateColumns: `repeat(${visibleLanes.length}, minmax(0, 1fr))`,
         }}
       >
         {visibleLanes.map((lane) => {

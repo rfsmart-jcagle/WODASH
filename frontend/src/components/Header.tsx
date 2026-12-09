@@ -3,6 +3,8 @@ import {
   IconColumns3,
   IconFocusCentered,
   IconLayoutGrid,
+  IconLayoutSidebar,
+  IconLayoutSidebarRight,
   IconPlus,
   IconRefresh,
   IconRunSprint,
@@ -14,8 +16,10 @@ import type { SyncStatus, ViewMode } from "../types";
 interface HeaderProps {
   view: ViewMode;
   onChangeView: (view: ViewMode) => void;
-  startedOnly: boolean;
-  onToggleStartedOnly: () => void;
+  showNotStarted: boolean;
+  onToggleShowNotStarted: () => void;
+  showDone: boolean;
+  onToggleShowDone: () => void;
   focusCount: number;
   archivedCount: number;
   onOpenSearch: () => void;
@@ -40,8 +44,10 @@ function formatRelative(iso: string | null, nowMs: number): string {
 export function Header({
   view,
   onChangeView,
-  startedOnly,
-  onToggleStartedOnly,
+  showNotStarted,
+  onToggleShowNotStarted,
+  showDone,
+  onToggleShowDone,
   focusCount,
   archivedCount,
   onOpenSearch,
@@ -120,18 +126,32 @@ export function Header({
         </nav>
 
         {(view === "column" || view === "grid") && (
-          <label
-            className="toggle-pill"
-            data-tooltip-id="wodash-tooltip"
-            data-tooltip-content="Hide Not Started column to focus on active work"
-          >
-            <input
-              type="checkbox"
-              checked={startedOnly}
-              onChange={onToggleStartedOnly}
-            />
-            <span>Started only</span>
-          </label>
+          <div className="lane-toggles" role="group" aria-label="Column visibility">
+            <button
+              type="button"
+              className={`toggle-pill ${showNotStarted ? "active" : ""}`}
+              aria-pressed={showNotStarted}
+              onClick={onToggleShowNotStarted}
+              data-tooltip-id="wodash-tooltip"
+              data-tooltip-content={
+                showNotStarted ? "Hide Not Started column" : "Show Not Started column"
+              }
+            >
+              <IconLayoutSidebar size={15} stroke={1.9} />
+              <span>Show Not Started</span>
+            </button>
+            <button
+              type="button"
+              className={`toggle-pill ${showDone ? "active" : ""}`}
+              aria-pressed={showDone}
+              onClick={onToggleShowDone}
+              data-tooltip-id="wodash-tooltip"
+              data-tooltip-content={showDone ? "Hide Done column" : "Show Done column"}
+            >
+              <IconLayoutSidebarRight size={15} stroke={1.9} />
+              <span>Show Done</span>
+            </button>
+          </div>
         )}
       </div>
 

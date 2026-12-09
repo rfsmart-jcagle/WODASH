@@ -70,7 +70,7 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                 </div>
                 <p>
                   Ready to pick up: unclaimed PR reviews, Backlog / Selected Jira tickets, and
-                  unstarted todos. Can be hidden with <strong>Started Only</strong>.
+                  unstarted todos. Can be toggled with <strong>Show Not Started</strong>.
                 </p>
               </div>
               <div className="rules-lane-card lane-card-in_progress">
@@ -97,8 +97,9 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                   <span className="lane-pill lane-pill-done">Done</span>
                 </div>
                 <p>
-                  Finished work awaiting final release (<code>QA Complete</code> Jira tickets).
+                  Finished work awaiting final release (<code>QA Complete</code> Jira tickets).{" "}
                   <code>Released</code> and <code>Closed</code> Jira tickets are hidden automatically.
+                  Can be toggled with <strong>Show Done</strong>.
                 </p>
               </div>
             </div>

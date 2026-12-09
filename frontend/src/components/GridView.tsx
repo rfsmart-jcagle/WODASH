@@ -6,7 +6,8 @@ import { WorkItemCard } from "./WorkItemCard";
 
 interface GridViewProps {
   items: WorkItem[];
-  startedOnly: boolean;
+  showNotStarted: boolean;
+  showDone: boolean;
   onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
@@ -15,22 +16,24 @@ interface GridViewProps {
 
 export function GridView({
   items,
-  startedOnly,
+  showNotStarted,
+  showDone,
   onSelectItem,
   onMoveTodo,
   onArchiveTodo,
   onEditTodo,
 }: GridViewProps) {
-  const visibleLanes = startedOnly
-    ? LANES.filter((lane) => lane.id !== "not_started")
-    : LANES;
+  const isLaneVisible = (lane: Lane) =>
+    (showNotStarted || lane !== "not_started") && (showDone || lane !== "done");
+
+  const visibleLanes = LANES.filter((lane) => isLaneVisible(lane.id));
 
   const gridStyle = {
-    gridTemplateColumns: `160px repeat(${visibleLanes.length}, minmax(240px, 1fr))`,
+    gridTemplateColumns: `160px repeat(${visibleLanes.length}, minmax(0, 1fr))`,
   };
 
   return (
-    <section className="grid-wrapper">
+    <section className="grid-wrapper" data-visible-cols={visibleLanes.length}>
       <div className="grid-header" style={gridStyle}>
         <div className="grid-corner">Source</div>
         {visibleLanes.map((lane) => {
@@ -47,9 +50,7 @@ export function GridView({
       <div className="grid-body">
         {SOURCES.map((source) => {
           const sourceItems = items.filter(
-            (item) =>
-              item.source === source.id &&
-              (!startedOnly || item.lane !== "not_started")
+            (item) => item.source === source.id && isLaneVisible(item.lane)
           );
           return (
             <div key={source.id} className="grid-row" style={gridStyle}>
