@@ -13,6 +13,7 @@ from backend.rules import (
     RawPullRequest,
     RawReview,
     RawReviewThread,
+    compute_pr_size_badge,
     extract_jira_key,
     is_size_excluded_file,
 )
@@ -104,6 +105,13 @@ query($owner: String!, $name: String!, $number: Int!) {
       additions
       deletions
       changedFiles
+      files(first: 100) {
+        nodes {
+          path
+          additions
+          deletions
+        }
+      }
       author { login }
       assignees(first: 10) { nodes { login } }
       reviewRequests(first: 15) {
@@ -212,6 +220,28 @@ def build_batched_pr_query(repos: list[str]) -> str:
     return "query {\n  " + "\n  ".join(blocks) + "\n}"
 
 
+def _compute_sized_diff(
+    additions: int,
+    deletions: int,
+    file_nodes: list[Any],
+) -> tuple[int, int]:
+    """Compute non-test/non-lockfile diff counts by subtracting excluded files from PR totals.
+
+    Subtracting excluded files from total additions/deletions (instead of summing kept files)
+    matches the exact kept sum when all files are present and avoids dropping files beyond
+    GraphQL's 100-file page limit on very large PRs.
+    """
+    if not file_nodes:
+        return additions, deletions
+    excluded_add = 0
+    excluded_del = 0
+    for f in file_nodes:
+        if isinstance(f, dict) and is_size_excluded_file(f.get("path") or ""):
+            excluded_add += int(f.get("additions") or 0)
+            excluded_del += int(f.get("deletions") or 0)
+    return max(0, additions - excluded_add), max(0, deletions - excluded_del)
+
+
 def parse_github_graphql_response(payload: dict[str, Any]) -> list[RawPullRequest]:
     data = payload.get("data") or {}
     prs: list[RawPullRequest] = []
@@ -286,17 +316,7 @@ def parse_github_graphql_response(payload: dict[str, Any]) -> list[RawPullReques
             changed_files = int(node.get("changedFiles") or 0)
 
             file_nodes = (node.get("files") or {}).get("nodes") or []
-            if file_nodes:
-                kept = [
-                    f
-                    for f in file_nodes
-                    if isinstance(f, dict) and not is_size_excluded_file(f.get("path") or "")
-                ]
-                sized_add = sum(int(f.get("additions") or 0) for f in kept)
-                sized_del = sum(int(f.get("deletions") or 0) for f in kept)
-            else:
-                sized_add = additions
-                sized_del = deletions
+            sized_add, sized_del = _compute_sized_diff(additions, deletions, file_nodes)
 
             prs.append(
                 RawPullRequest(
@@ -599,6 +619,11 @@ async def fetch_pr_detail(
         else []
     )
 
+    additions = int(pr.get("additions") or 0)
+    deletions = int(pr.get("deletions") or 0)
+    file_nodes = (pr.get("files") or {}).get("nodes") or []
+    sized_add, sized_del = _compute_sized_diff(additions, deletions, file_nodes)
+
     jira_key = extract_jira_key(pr.get("headRefName"), pr.get("title"))
     jira_url = f"{jira_site}/browse/{jira_key}" if jira_key else None
 
@@ -631,8 +656,11 @@ async def fetch_pr_detail(
                 or (r.get("requestedReviewer") or {}).get("slug")
             )
         ],
-        "additions": int(pr.get("additions") or 0),
-        "deletions": int(pr.get("deletions") or 0),
+        "additions": additions,
+        "deletions": deletions,
+        "sized_additions": sized_add,
+        "sized_deletions": sized_del,
+        "size_badge": compute_pr_size_badge(sized_add, sized_del),
         "changed_files": int(pr.get("changedFiles") or 0),
         "checks_state": checks_state,
         "checks": checks,

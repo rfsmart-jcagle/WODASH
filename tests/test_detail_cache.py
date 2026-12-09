@@ -130,6 +130,24 @@ def test_invalidates_immediately_on_mtime_or_pr_state_change() -> None:
     pr_conflict = _pr_item(10, updated_at=T0, checks_state="SUCCESS", mergeable="CONFLICTING")
     assert cache.get(pr_conflict) is None
 
+    # Diff line count changes invalidate cache even without updated_at changing
+    pr_diff_v1 = pr_v1.model_copy(
+        update={
+            "metadata": {
+                **pr_v1.metadata,
+                "additions": 100,
+                "deletions": 5,
+                "sized_additions": 60,
+                "sized_deletions": 5,
+            }
+        }
+    )
+    cache.set(pr_diff_v1, {"body": "diff-v1"})
+    pr_diff_v2 = pr_diff_v1.model_copy(
+        update={"metadata": {**pr_diff_v1.metadata, "sized_additions": 80}}
+    )
+    assert cache.get(pr_diff_v2) is None
+
 
 def test_ttl_is_short_for_pending_ci_and_missing_mtime_and_longer_when_settled() -> None:
     now = 1000.0

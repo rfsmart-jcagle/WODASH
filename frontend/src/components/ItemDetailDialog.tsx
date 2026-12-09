@@ -193,9 +193,16 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
     const isMyPr = item.source === "my_prs";
     const hasConflict = (detail.mergeable || "").toUpperCase() === "CONFLICTING";
     const openCount = detail.unresolved_threads.length;
-    const sizeBadge = item.metadata.size_badge as string | undefined;
-    const sizedAdd = (item.metadata.sized_additions as number | undefined) ?? detail.additions;
-    const sizedDel = (item.metadata.sized_deletions as number | undefined) ?? detail.deletions;
+    const sizeBadge = detail.size_badge ?? (item.metadata.size_badge as string | undefined);
+    const sizedAdd =
+      detail.sized_additions ??
+      (item.metadata.sized_additions as number | undefined) ??
+      detail.additions;
+    const sizedDel =
+      detail.sized_deletions ??
+      (item.metadata.sized_deletions as number | undefined) ??
+      detail.deletions;
+    const hasExcludedDiff = sizedAdd !== detail.additions || sizedDel !== detail.deletions;
     const ciFail = failingCiFact(detail);
 
     if (isMyPr) {
@@ -268,8 +275,17 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
         </span>
       );
       facts.push(
-        <span key="size" className="fact-text">
-          {sizeBadge ? `${sizeBadge} ` : ""}(+{sizedAdd}/-{sizedDel})
+        <span
+          key="size"
+          className="fact-text"
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content={
+            hasExcludedDiff
+              ? `${sizeBadge ? `Size ${sizeBadge} based on ` : ""}+${sizedAdd}/-${sizedDel} excluding tests & lockfiles`
+              : `+${detail.additions}/-${detail.deletions} across ${detail.changed_files} ${detail.changed_files === 1 ? "file" : "files"}`
+          }
+        >
+          {sizeBadge ? `${sizeBadge} ` : ""}(+{detail.additions}/-{detail.deletions})
         </span>
       );
       if (ciFail) facts.push(<span key="ci">{ciFail}</span>);

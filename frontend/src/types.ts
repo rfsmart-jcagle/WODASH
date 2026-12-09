@@ -129,6 +129,9 @@ export interface PrDetail {
   review_requests: string[];
   additions: number;
   deletions: number;
+  sized_additions?: number;
+  sized_deletions?: number;
+  size_badge?: string;
   changed_files: number;
   checks_state: string | null;
   checks: PrCheck[];

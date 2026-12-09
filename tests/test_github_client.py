@@ -1,0 +1,173 @@
+"""Tests for GitHub GraphQL PR parsing and diff line count calculations."""
+
+from __future__ import annotations
+
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import httpx
+
+from backend.github_client import (
+    _compute_sized_diff,
+    fetch_pr_detail,
+    parse_github_graphql_response,
+)
+
+
+def test_parse_github_graphql_response_tracks_total_and_sized_diff_separately() -> None:
+    """Reproduces ADRIA-App #1379: total diff is +196/-5 while non-test diff is +63/-5."""
+    payload = {
+        "data": {
+            "r0": {
+                "nameWithOwner": "RF-SMART-ADRIA/ADRIA-App",
+                "pullRequests": {
+                    "nodes": [
+                        {
+                            "number": 1379,
+                            "title": "Refuse Zoom file IDs the user could not have listed",
+                            "url": "https://github.com/RF-SMART-ADRIA/ADRIA-App/pull/1379",
+                            "isDraft": False,
+                            "headRefName": "fix/zoom-file-id-access",
+                            "updatedAt": "2026-12-08T23:16:15Z",
+                            "mergeable": "MERGEABLE",
+                            "additions": 196,
+                            "deletions": 5,
+                            "changedFiles": 4,
+                            "author": {"login": "rfsmart-nlahaise"},
+                            "assignees": {"nodes": [{"login": "rfsmart-jcagle"}]},
+                            "files": {
+                                "nodes": [
+                                    {
+                                        "path": "LLM/tools/ZoomTranscriptTool.py",
+                                        "additions": 25,
+                                        "deletions": 5,
+                                    },
+                                    {
+                                        "path": "Transcripts/DatabaseTables/TranscriptsDB.py",
+                                        "additions": 38,
+                                        "deletions": 0,
+                                    },
+                                    {
+                                        "path": "tests/test_transcript_file_access_postgres.py",
+                                        "additions": 96,
+                                        "deletions": 0,
+                                    },
+                                    {
+                                        "path": "tests/test_zoom_transcript_tool.py",
+                                        "additions": 37,
+                                        "deletions": 0,
+                                    },
+                                ]
+                            },
+                            "reviewRequests": {"nodes": []},
+                            "reviews": {"nodes": []},
+                            "reviewThreads": {"nodes": []},
+                            "commits": {"nodes": []},
+                        }
+                    ]
+                },
+            }
+        }
+    }
+
+    prs = parse_github_graphql_response(payload)
+    assert len(prs) == 1
+    pr = prs[0]
+    assert pr.additions == 196
+    assert pr.deletions == 5
+    assert pr.changed_files == 4
+    assert pr.sized_additions == 63
+    assert pr.sized_deletions == 5
+
+
+def test_compute_sized_diff_does_not_drop_files_past_graphql_100_file_limit() -> None:
+    """When files(first: 100) is truncated, subtracting excluded files preserves remaining lines."""
+    # Total PR has +500/-100 across >100 files; first 100 files only contain +120/-20 of prod
+    # code and +80/-10 of tests. Subtracting excluded files keeps the remaining +300/-70.
+    file_nodes = [
+        {"path": "src/app.py", "additions": 120, "deletions": 20},
+        {"path": "tests/test_app.py", "additions": 80, "deletions": 10},
+    ]
+    sized_add, sized_del = _compute_sized_diff(500, 100, file_nodes)
+    assert sized_add == 420
+    assert sized_del == 90
+
+
+def test_fetch_pr_detail_returns_both_total_and_sized_diff_counts() -> None:
+    async def _run() -> None:
+        graphql_response = {
+            "data": {
+                "repository": {
+                    "pullRequest": {
+                        "number": 1379,
+                        "title": "Refuse Zoom file IDs the user could not have listed",
+                        "body": "Body",
+                        "url": "https://github.com/RF-SMART-ADRIA/ADRIA-App/pull/1379",
+                        "isDraft": False,
+                        "mergeable": "MERGEABLE",
+                        "baseRefName": "main",
+                        "headRefName": "fix/zoom-file-id-access",
+                        "createdAt": "2026-12-08T19:41:11Z",
+                        "updatedAt": "2026-12-08T23:16:15Z",
+                        "additions": 196,
+                        "deletions": 5,
+                        "changedFiles": 4,
+                        "files": {
+                            "nodes": [
+                                {
+                                    "path": "LLM/tools/ZoomTranscriptTool.py",
+                                    "additions": 25,
+                                    "deletions": 5,
+                                },
+                                {
+                                    "path": "Transcripts/DatabaseTables/TranscriptsDB.py",
+                                    "additions": 38,
+                                    "deletions": 0,
+                                },
+                                {
+                                    "path": "tests/test_transcript_file_access_postgres.py",
+                                    "additions": 96,
+                                    "deletions": 0,
+                                },
+                                {
+                                    "path": "tests/test_zoom_transcript_tool.py",
+                                    "additions": 37,
+                                    "deletions": 0,
+                                },
+                            ]
+                        },
+                        "author": {"login": "rfsmart-nlahaise"},
+                        "assignees": {"nodes": []},
+                        "reviewRequests": {"nodes": []},
+                        "reviews": {"nodes": []},
+                        "reviewThreads": {"nodes": []},
+                        "comments": {"nodes": []},
+                        "commits": {"nodes": []},
+                    }
+                }
+            }
+        }
+
+        mock_resp = MagicMock()
+        mock_resp.raise_for_status.return_value = None
+        mock_resp.json.return_value = graphql_response
+
+        mock_client = AsyncMock(spec=httpx.AsyncClient)
+        mock_client.post.return_value = mock_resp
+
+        with patch("backend.github_client.get_github_token", return_value="fake-token"):
+            detail = await fetch_pr_detail(
+                "RF-SMART-ADRIA/ADRIA-App",
+                1379,
+                mock_client,
+                github_user="rfsmart-jcagle",
+            )
+
+        assert detail["additions"] == 196
+        assert detail["deletions"] == 5
+        assert detail["changed_files"] == 4
+        assert detail["sized_additions"] == 63
+        assert detail["sized_deletions"] == 5
+        assert detail["size_badge"] == "M"
+
+    asyncio.run(_run())

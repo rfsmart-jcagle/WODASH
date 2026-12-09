@@ -52,6 +52,8 @@ def compute_item_fingerprint(item: WorkItem) -> str:
             "checks_state": meta.get("checks_state"),
             "additions": meta.get("additions"),
             "deletions": meta.get("deletions"),
+            "sized_additions": meta.get("sized_additions"),
+            "sized_deletions": meta.get("sized_deletions"),
             "changed_files": meta.get("changed_files"),
             "unresolved_human_threads": meta.get("unresolved_human_threads"),
             "unresolved_copilot_threads": meta.get("unresolved_copilot_threads"),

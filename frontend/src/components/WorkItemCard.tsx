@@ -65,8 +65,11 @@ export function WorkItemCard({
   const checksState = String(item.metadata.checks_state || "").toUpperCase();
   const mergeable = String(item.metadata.mergeable || "").toUpperCase();
   const sizeBadge = item.metadata.size_badge as string | undefined;
-  const sizedAdd = (item.metadata.sized_additions as number | undefined) ?? 0;
-  const sizedDel = (item.metadata.sized_deletions as number | undefined) ?? 0;
+  const totalAdd = (item.metadata.additions as number | undefined) ?? 0;
+  const totalDel = (item.metadata.deletions as number | undefined) ?? 0;
+  const sizedAdd = (item.metadata.sized_additions as number | undefined) ?? totalAdd;
+  const sizedDel = (item.metadata.sized_deletions as number | undefined) ?? totalDel;
+  const hasExcludedDiff = sizedAdd !== totalAdd || sizedDel !== totalDel;
   const humanThreads = (item.metadata.unresolved_human_threads as number | undefined) ?? 0;
   const copilotThreads = (item.metadata.unresolved_copilot_threads as number | undefined) ?? 0;
 
@@ -176,7 +179,11 @@ export function WorkItemCard({
                     <span
                       className={`meta-tag size-badge size-${sizeBadge.toLowerCase()}`}
                       data-tooltip-id="wodash-tooltip"
-                      data-tooltip-content={`+${sizedAdd} / -${sizedDel} (excluding tests & lockfiles)`}
+                      data-tooltip-content={
+                        hasExcludedDiff
+                          ? `+${totalAdd} / -${totalDel} total (+${sizedAdd} / -${sizedDel} excluding tests & lockfiles)`
+                          : `+${totalAdd} / -${totalDel}`
+                      }
                     >
                       {sizeBadge}
                     </span>
