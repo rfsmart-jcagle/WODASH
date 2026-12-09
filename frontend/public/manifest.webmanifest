@@ -1,5 +1,5 @@
 {
-  "name": "WODASH — Work Organization Dashboard",
+  "name": "WODASH",
   "short_name": "WODASH",
   "description": "Work Organization Dashboard for Jira tickets, GitHub PRs, and manual todos.",
   "start_url": "/",
