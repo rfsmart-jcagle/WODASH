@@ -56,3 +56,10 @@ def test_github_sync_reports_clear_error_when_github_user_missing(tmp_path: Path
         gh_status = resp.json()["sync_status"]["github"]
         assert gh_status["ok"] is False
         assert "GITHUB_USER" in gh_status["error"]
+
+
+def test_default_and_repo_config_include_ai_help_docs_sync() -> None:
+    assert "rfs-internal/ai-help-docs-sync" in GitHubConfig().repos
+    cfg = load_config()
+    assert "rfs-internal/ai-help-docs-sync" in cfg.github.repos
+

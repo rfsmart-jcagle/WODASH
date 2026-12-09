@@ -21,6 +21,7 @@ class GitHubConfig(BaseModel):
             "RF-SMART-ADRIA/ADRIA-Data",
             "RF-SMART-ADRIA/RFS-MCP-Gateway",
             "RF-SMART-ADRIA/Sharepoint-Ingestion",
+            "rfs-internal/ai-help-docs-sync",
         ]
     )
     exclude_logins: list[str] = Field(default_factory=lambda: ["github-actions", "cursor"])

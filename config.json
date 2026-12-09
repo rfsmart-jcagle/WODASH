@@ -6,7 +6,8 @@
       "RF-SMART-ADRIA/ADRIA-App",
       "RF-SMART-ADRIA/ADRIA-Data",
       "RF-SMART-ADRIA/RFS-MCP-Gateway",
-      "RF-SMART-ADRIA/Sharepoint-Ingestion"
+      "RF-SMART-ADRIA/Sharepoint-Ingestion",
+      "rfs-internal/ai-help-docs-sync"
     ],
     "exclude_logins": ["github-actions", "cursor"]
   },

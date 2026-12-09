@@ -19,7 +19,7 @@ One of the four unified horizontal status columns in the grid view (**Not Starte
 _Avoid_: Stage, phase, bucket, Ready to Finish
 
 **Watched Repository**:
-A GitHub repository configured for WODASH to poll for open pull requests, defaulting to the four active `RF-SMART-ADRIA` repositories.
+A GitHub repository configured for WODASH to poll for open pull requests, defaulting to the configured `RF-SMART-ADRIA` and `rfs-internal` repositories.
 _Avoid_: Tracked repo, monitored repo
 
 ### Sources

@@ -203,3 +203,43 @@ def test_fetch_pr_detail_returns_both_total_and_sized_diff_counts() -> None:
         assert detail["size_badge"] == "M"
 
     asyncio.run(_run())
+
+
+def test_batched_pr_query_and_parser_handle_cross_org_repos() -> None:
+    query = build_batched_pr_query([
+        "RF-SMART-ADRIA/ADRIA-App",
+        "rfs-internal/ai-help-docs-sync",
+    ])
+    assert 'r0: repository(owner: "RF-SMART-ADRIA", name: "ADRIA-App")' in query
+    assert 'r1: repository(owner: "rfs-internal", name: "ai-help-docs-sync")' in query
+
+    payload = {
+        "data": {
+            "r0": {
+                "nameWithOwner": "RF-SMART-ADRIA/ADRIA-App",
+                "pullRequests": {"nodes": []},
+            },
+            "r1": {
+                "nameWithOwner": "rfs-internal/ai-help-docs-sync",
+                "pullRequests": {
+                    "nodes": [
+                        {
+                            "number": 7,
+                            "title": "Sync help docs",
+                            "body": "",
+                            "url": "https://github.com/rfs-internal/ai-help-docs-sync/pull/7",
+                            "isDraft": False,
+                            "headRefName": "feat/sync-help-docs",
+                            "updatedAt": "2026-12-09T12:00:00Z",
+                            "author": {"login": "rfsmart-jcagle"},
+                        }
+                    ]
+                },
+            },
+        }
+    }
+    prs = parse_github_graphql_response(payload)
+    assert len(prs) == 1
+    assert prs[0].repo == "rfs-internal/ai-help-docs-sync"
+    assert prs[0].number == 7
+
