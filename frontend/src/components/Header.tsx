@@ -127,30 +127,35 @@ export function Header({
 
         {(view === "column" || view === "grid") && (
           <div className="lane-toggles" role="group" aria-label="Column visibility">
-            <button
-              type="button"
-              className={`toggle-pill ${showNotStarted ? "active" : ""}`}
-              aria-pressed={showNotStarted}
-              onClick={onToggleShowNotStarted}
+            <span className="lane-toggles-label">Show:</span>
+            <label
+              className={`lane-toggle ${showNotStarted ? "checked" : ""}`}
               data-tooltip-id="wodash-tooltip"
               data-tooltip-content={
                 showNotStarted ? "Hide Not Started column" : "Show Not Started column"
               }
             >
-              <IconLayoutSidebar size={15} stroke={1.9} />
-              <span>Show Not Started</span>
-            </button>
-            <button
-              type="button"
-              className={`toggle-pill ${showDone ? "active" : ""}`}
-              aria-pressed={showDone}
-              onClick={onToggleShowDone}
+              <IconLayoutSidebar size={14} stroke={1.8} />
+              <span>Not Started</span>
+              <input
+                type="checkbox"
+                checked={showNotStarted}
+                onChange={onToggleShowNotStarted}
+              />
+            </label>
+            <label
+              className={`lane-toggle ${showDone ? "checked" : ""}`}
               data-tooltip-id="wodash-tooltip"
               data-tooltip-content={showDone ? "Hide Done column" : "Show Done column"}
             >
-              <IconLayoutSidebarRight size={15} stroke={1.9} />
-              <span>Show Done</span>
-            </button>
+              <IconLayoutSidebarRight size={14} stroke={1.8} />
+              <span>Done</span>
+              <input
+                type="checkbox"
+                checked={showDone}
+                onChange={onToggleShowDone}
+              />
+            </label>
           </div>
         )}
       </div>
