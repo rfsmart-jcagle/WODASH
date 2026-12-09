@@ -155,6 +155,7 @@ a {
   border-radius: var(--radius);
   background: var(--bg);
   border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
 }
 
 .sync-pill.has-error {
@@ -728,6 +729,10 @@ a.card-title:hover {
   color: #58a6ff;
 }
 
+.icon-github {
+  color: var(--text-muted);
+}
+
 .icon-bug {
   color: #f85149;
 }
@@ -741,7 +746,7 @@ a.card-title:hover {
 }
 
 .icon-my-pr {
-  color: #d2a8ff;
+  color: #3fb950;
 }
 
 .icon-draft {

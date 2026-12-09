@@ -48,6 +48,7 @@ export default function App() {
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<WorkItem | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     fetchSnapshot().then(setSnapshot).catch(() => {});
@@ -71,11 +72,14 @@ export default function App() {
   );
 
   const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
     try {
       const next = await triggerRefresh();
       setSnapshot(next);
     } catch {
       // error state is surfaced through sync_status
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -170,6 +174,7 @@ export default function App() {
           setTodoModalOpen(true);
         }}
         syncStatus={snapshot.sync_status}
+        refreshing={refreshing}
         onRefresh={handleRefresh}
       />
 

@@ -1,12 +1,12 @@
 import {
   IconArchive,
   IconColumns3,
+  IconFocusCentered,
   IconLayoutGrid,
   IconPlus,
   IconRefresh,
   IconRunSprint,
   IconSearch,
-  IconTargetArrow,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import type { SyncStatus, ViewMode } from "../types";
@@ -22,6 +22,7 @@ interface HeaderProps {
   onOpenArchive: () => void;
   onOpenNewTodo: () => void;
   syncStatus: SyncStatus;
+  refreshing: boolean;
   onRefresh: () => void;
 }
 
@@ -47,9 +48,12 @@ export function Header({
   onOpenArchive,
   onOpenNewTodo,
   syncStatus,
+  refreshing,
   onRefresh,
 }: HeaderProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [refreshElapsedMs, setRefreshElapsedMs] = useState(0);
+  const isRefreshing = refreshing || syncStatus.syncing;
   const isMac =
     typeof navigator !== "undefined" &&
     /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
@@ -59,6 +63,19 @@ export function Header({
     const id = window.setInterval(() => setNowMs(Date.now()), 10_000);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!isRefreshing) {
+      setRefreshElapsedMs(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setRefreshElapsedMs(0);
+    const id = window.setInterval(() => {
+      setRefreshElapsedMs(Date.now() - startedAt);
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [isRefreshing]);
 
   const hasError = !syncStatus.jira.ok || !syncStatus.github.ok;
   const durationLabel =
@@ -77,14 +94,6 @@ export function Header({
         <nav className="view-tabs" aria-label="Dashboard views">
           <button
             type="button"
-            className={`tab ${view === "column" ? "active" : ""}`}
-            onClick={() => onChangeView("column")}
-          >
-            <IconColumns3 size={15} stroke={1.9} />
-            Column
-          </button>
-          <button
-            type="button"
             className={`tab ${view === "grid" ? "active" : ""}`}
             onClick={() => onChangeView("grid")}
           >
@@ -93,10 +102,18 @@ export function Header({
           </button>
           <button
             type="button"
+            className={`tab ${view === "column" ? "active" : ""}`}
+            onClick={() => onChangeView("column")}
+          >
+            <IconColumns3 size={15} stroke={1.9} />
+            Column
+          </button>
+          <button
+            type="button"
             className={`tab ${view === "focus" ? "active" : ""}`}
             onClick={() => onChangeView("focus")}
           >
-            <IconTargetArrow size={15} stroke={1.9} />
+            <IconFocusCentered size={15} stroke={1.9} />
             Focus
             <span className="count-pill">{focusCount}</span>
           </button>
@@ -132,8 +149,8 @@ export function Header({
         </button>
 
         <div className={`sync-pill ${hasError ? "has-error" : ""}`}>
-          {syncStatus.syncing ? (
-            <span>Syncing…</span>
+          {isRefreshing ? (
+            <span>Refreshing... · {(refreshElapsedMs / 1000).toFixed(1)}s</span>
           ) : (
             <span>
               Synced {formatRelative(syncStatus.last_synced_at, nowMs)}
@@ -146,10 +163,10 @@ export function Header({
           type="button"
           className="btn btn-secondary btn-icon"
           onClick={onRefresh}
-          disabled={syncStatus.syncing}
+          disabled={isRefreshing}
         >
-          <IconRefresh size={14} stroke={2} className={syncStatus.syncing ? "spin" : ""} />
-          {syncStatus.syncing ? "Refreshing…" : "Refresh"}
+          <IconRefresh size={14} stroke={2} className={isRefreshing ? "spin" : ""} />
+          {isRefreshing ? "Refreshing…" : "Refresh"}
         </button>
 
         <button type="button" className="btn btn-secondary btn-icon" onClick={onOpenArchive}>

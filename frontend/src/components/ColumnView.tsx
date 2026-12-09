@@ -1,4 +1,10 @@
-import { IconAlertHexagon, IconBolt, IconBox } from "@tabler/icons-react";
+import {
+  IconAlertHexagon,
+  IconBolt,
+  IconBox,
+  IconBrandGithub,
+  IconBrandJira,
+} from "@tabler/icons-react";
 import { partitionIcebox, sortLaneItems } from "../sorting";
 import {
   isEpic,
@@ -6,10 +12,28 @@ import {
   SOURCES,
   type ColumnFilter,
   type Lane,
+  type Source,
   type WorkItem,
 } from "../types";
 import { SourceIcon } from "./ItemIcon";
 import { WorkItemCard } from "./WorkItemCard";
+
+const COLUMN_FILTER_LABELS: Record<Source, string> = {
+  jira: "Jira Tickets",
+  my_prs: "GitHub PRs",
+  prs_to_review: "PRs to Review",
+  manual_todos: "Todos",
+};
+
+function renderFilterIcon(source: Source) {
+  if (source === "jira") {
+    return <IconBrandJira size={14} stroke={1.9} className="item-icon icon-jira" />;
+  }
+  if (source === "my_prs") {
+    return <IconBrandGithub size={14} stroke={1.9} className="item-icon icon-github" />;
+  }
+  return <SourceIcon source={source} size={14} />;
+}
 
 interface ColumnViewProps {
   items: WorkItem[];
@@ -100,8 +124,8 @@ export function ColumnView({
                 className={`filter-chip ${sourceFilter === src.id ? "active" : ""}`}
                 onClick={() => onChangeSourceFilter(src.id)}
               >
-                <SourceIcon source={src.id} size={14} />
-                {src.shortLabel}
+                {renderFilterIcon(src.id)}
+                {COLUMN_FILTER_LABELS[src.id]}
                 <span className="chip-count">{count}</span>
               </button>
             );
