@@ -1,10 +1,13 @@
 import {
   IconAlertHexagon,
+  IconAsterisk,
   IconBolt,
   IconBox,
   IconBrandGithub,
   IconBrandJira,
+  IconInfoCircle,
 } from "@tabler/icons-react";
+import { useState } from "react";
 import { partitionIcebox, sortLaneItems } from "../sorting";
 import {
   isEpic,
@@ -16,6 +19,7 @@ import {
   type WorkItem,
 } from "../types";
 import { SourceIcon } from "./ItemIcon";
+import { RulesDialog } from "./RulesDialog";
 import { WorkItemCard } from "./WorkItemCard";
 
 const COLUMN_FILTER_LABELS: Record<Source, string> = {
@@ -56,6 +60,8 @@ export function ColumnView({
   onArchiveTodo,
   onEditTodo,
 }: ColumnViewProps) {
+  const [rulesOpen, setRulesOpen] = useState(false);
+
   const visibleLanes = startedOnly
     ? LANES.filter((lane) => lane.id !== "not_started")
     : LANES;
@@ -108,6 +114,7 @@ export function ColumnView({
             className={`filter-chip ${sourceFilter === "all" ? "active" : ""}`}
             onClick={() => onChangeSourceFilter("all")}
           >
+            <IconAsterisk size={14} stroke={2.1} className="item-icon icon-all" />
             All
             <span className="chip-count">
               {baseItems.filter((i) => !startedOnly || i.lane !== "not_started").length}
@@ -149,9 +156,21 @@ export function ColumnView({
             <span className="chip-count">{iceboxCount}</span>
           </button>
         </div>
-        <span className="filter-summary">
-          Showing {visibleCount} {visibleCount === 1 ? "item" : "items"}
-        </span>
+        <div className="filter-summary-group">
+          <span className="filter-summary">
+            Showing {visibleCount} {visibleCount === 1 ? "item" : "items"}
+          </span>
+          <button
+            type="button"
+            className="rules-info-btn"
+            onClick={() => setRulesOpen(true)}
+            aria-label="Workflow and display rules"
+            data-tooltip-id="wodash-tooltip"
+            data-tooltip-content="Workflow & display rules"
+          >
+            <IconInfoCircle size={15} stroke={1.9} />
+          </button>
+        </div>
       </div>
 
       <div
@@ -262,6 +281,8 @@ export function ColumnView({
           );
         })}
       </div>
+
+      <RulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} />
     </section>
   );
 }

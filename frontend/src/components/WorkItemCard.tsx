@@ -7,6 +7,7 @@ import {
   IconExternalLink,
   IconLink,
   IconMessageCircle,
+  IconPencil,
   IconRobot,
   IconX,
 } from "@tabler/icons-react";
@@ -254,37 +255,62 @@ export function WorkItemCard({
         </div>
 
         {isTodo && (
-          <div className="todo-actions" onClick={(e) => e.stopPropagation()}>
-            <div className="lane-switcher">
-              {TODO_LANES.map((target) => (
-                <button
-                  key={target.id}
-                  type="button"
-                  className={`mini-btn ${item.lane === target.id ? "mini-btn-active" : ""}`}
-                  onClick={() => onMoveTodo?.(item.id, target.id)}
-                  data-tooltip-id="wodash-tooltip"
-                  data-tooltip-content={`Move to ${target.short}`}
-                >
-                  {target.short}
-                </button>
-              ))}
+          <div className="todo-card-actions" onClick={(e) => e.stopPropagation()}>
+            <div
+              className="todo-lane-group"
+              role="group"
+              aria-label="Set todo status"
+            >
+              {TODO_LANES.map((target) => {
+                const isActive = item.lane === target.id;
+                return (
+                  <button
+                    key={target.id}
+                    type="button"
+                    className={`todo-lane-btn todo-lane-${target.id} ${isActive ? "is-active" : ""}`}
+                    aria-pressed={isActive}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!isActive) {
+                        onMoveTodo?.(item.id, target.id);
+                      }
+                    }}
+                    data-tooltip-id="wodash-tooltip"
+                    data-tooltip-content={
+                      isActive ? `Currently in ${target.short}` : `Move to ${target.short}`
+                    }
+                  >
+                    {target.short}
+                  </button>
+                );
+              })}
             </div>
-            <div className="todo-ops">
+            <div className="todo-card-ops">
               <button
                 type="button"
-                className="mini-btn"
-                onClick={() => onEditTodo?.(item)}
+                className="todo-op-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEditTodo?.(item);
+                }}
+                data-tooltip-id="wodash-tooltip"
+                data-tooltip-content="Edit todo"
               >
+                <IconPencil size={12} stroke={1.9} />
                 Edit
               </button>
               <button
                 type="button"
-                className="mini-btn mini-btn-done"
-                onClick={() => onArchiveTodo?.(item.id)}
+                className="todo-op-btn todo-op-done"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onArchiveTodo?.(item.id);
+                }}
                 data-tooltip-id="wodash-tooltip"
                 data-tooltip-content="Finish and move to Archive"
               >
-                Finish ✓
+                <IconCheck size={12} stroke={2.2} />
+                Finish
               </button>
             </div>
           </div>
