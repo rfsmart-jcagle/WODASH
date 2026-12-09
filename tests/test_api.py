@@ -196,6 +196,33 @@ def test_urgent_flag_persists_across_snapshot_and_detail(tmp_path: Path) -> None
         assert client.get("/api/snapshot").json()["items"][0]["urgent"] is False
 
 
+def test_icebox_flag_persists_across_snapshot_and_detail(tmp_path: Path) -> None:
+    with _make_client(tmp_path) as client:
+        todo = client.post(
+            "/api/todos",
+            json={"title": "Someday refactor", "lane": "not_started"},
+        ).json()
+        item_id = todo["id"]
+
+        snap_before = client.get("/api/snapshot").json()
+        assert snap_before["items"][0]["icebox"] is False
+
+        resp = client.patch(f"/api/items/{item_id}/icebox", json={"icebox": True})
+        assert resp.status_code == 200
+        assert resp.json() == {"id": item_id, "icebox": True}
+
+        snap_after = client.get("/api/snapshot").json()
+        assert snap_after["items"][0]["icebox"] is True
+        assert snap_after["items"][0]["urgent"] is False
+
+        detail = client.get(f"/api/items/{item_id}/detail").json()
+        assert detail["item"]["icebox"] is True
+
+        resp_off = client.patch(f"/api/items/{item_id}/icebox", json={"icebox": False})
+        assert resp_off.status_code == 200
+        assert client.get("/api/snapshot").json()["items"][0]["icebox"] is False
+
+
 def test_pwa_static_assets_served_with_correct_media_types(tmp_path: Path) -> None:
     dist_dir = tmp_path / "dist"
     dist_dir.mkdir()

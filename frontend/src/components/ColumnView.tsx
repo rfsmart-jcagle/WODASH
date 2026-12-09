@@ -1,4 +1,4 @@
-import { IconAlertHexagon } from "@tabler/icons-react";
+import { IconAlertHexagon, IconBox } from "@tabler/icons-react";
 import {
   LANES,
   SOURCES,
@@ -73,10 +73,16 @@ export function ColumnView({
       ? baseItems
       : sourceFilter === "urgent"
         ? baseItems.filter((item) => item.urgent)
-        : baseItems.filter((item) => item.source === sourceFilter);
+        : sourceFilter === "icebox"
+          ? baseItems.filter((item) => item.icebox)
+          : baseItems.filter((item) => item.source === sourceFilter);
 
   const urgentCount = baseItems.filter(
     (i) => i.urgent && (!startedOnly || i.lane !== "not_started")
+  ).length;
+
+  const iceboxCount = baseItems.filter(
+    (i) => i.icebox && (!startedOnly || i.lane !== "not_started")
   ).length;
 
   const visibleCount = filteredItems.filter(
@@ -123,6 +129,15 @@ export function ColumnView({
             Urgent
             <span className="chip-count">{urgentCount}</span>
           </button>
+          <button
+            type="button"
+            className={`filter-chip filter-chip-icebox ${sourceFilter === "icebox" ? "active" : ""}`}
+            onClick={() => onChangeSourceFilter("icebox")}
+          >
+            <IconBox size={14} stroke={2} className="item-icon icon-icebox" />
+            Icebox
+            <span className="chip-count">{iceboxCount}</span>
+          </button>
         </div>
         <span className="filter-summary">
           Showing {visibleCount} {visibleCount === 1 ? "item" : "items"}
@@ -144,6 +159,9 @@ export function ColumnView({
               return urgencyScore(a) - urgencyScore(b);
             });
 
+          const regularItems = colItems.filter((item) => !item.icebox);
+          const iceboxItems = colItems.filter((item) => item.icebox);
+
           return (
             <div key={lane.id} className="board-column">
               <div className={`grid-col-header lane-${lane.id}`}>
@@ -155,17 +173,39 @@ export function ColumnView({
                 {colItems.length === 0 ? (
                   <div className="cell-empty">—</div>
                 ) : (
-                  colItems.map((item) => (
-                    <WorkItemCard
-                      key={item.id}
-                      item={item}
-                      showLinkedJira={false}
-                      onSelectItem={onSelectItem}
-                      onMoveTodo={onMoveTodo}
-                      onArchiveTodo={onArchiveTodo}
-                      onEditTodo={onEditTodo}
-                    />
-                  ))
+                  <>
+                    {regularItems.map((item) => (
+                      <WorkItemCard
+                        key={item.id}
+                        item={item}
+                        showLinkedJira={false}
+                        onSelectItem={onSelectItem}
+                        onMoveTodo={onMoveTodo}
+                        onArchiveTodo={onArchiveTodo}
+                        onEditTodo={onEditTodo}
+                      />
+                    ))}
+                    {iceboxItems.length > 0 && (
+                      <div className="icebox-section">
+                        <div className="icebox-divider">
+                          <span className="icebox-divider-label">
+                            <IconBox size={12} stroke={2} /> Icebox
+                          </span>
+                        </div>
+                        {iceboxItems.map((item) => (
+                          <WorkItemCard
+                            key={item.id}
+                            item={item}
+                            showLinkedJira={false}
+                            onSelectItem={onSelectItem}
+                            onMoveTodo={onMoveTodo}
+                            onArchiveTodo={onArchiveTodo}
+                            onEditTodo={onEditTodo}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>

@@ -1,4 +1,4 @@
-"""YAML persistence for user state (todos & urgent flags) and SQLite cache for external items."""
+"""YAML persistence for user state (todos & item flags) and SQLite cache for external items."""
 
 from __future__ import annotations
 
@@ -68,22 +68,30 @@ class Store:
 
     # --- Persistent User State (YAML) ----------------------------------------
 
-    def _read_state(self) -> tuple[list[ManualTodo], list[str]]:
+    def _read_state(self) -> tuple[list[ManualTodo], list[str], list[str]]:
         if not self.state_path.is_file():
-            return [], []
+            return [], [], []
         raw = yaml.safe_load(self.state_path.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
-            return [], []
+            return [], [], []
         raw_todos = raw.get("todos") or []
         raw_urgent = raw.get("urgent") or []
+        raw_icebox = raw.get("icebox") or []
         todos = [ManualTodo.model_validate(entry) for entry in raw_todos]
         urgent = [str(item_id) for item_id in raw_urgent]
-        return todos, urgent
+        icebox = [str(item_id) for item_id in raw_icebox]
+        return todos, urgent, icebox
 
-    def _write_state(self, todos: list[ManualTodo], urgent: list[str]) -> None:
+    def _write_state(
+        self,
+        todos: list[ManualTodo],
+        urgent: list[str],
+        icebox: list[str],
+    ) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "urgent": sorted(set(urgent)),
+            "icebox": sorted(set(icebox)),
             "todos": [todo.model_dump(mode="json") for todo in todos],
         }
         content = yaml.safe_dump(payload, sort_keys=False, allow_unicode=True)
@@ -104,7 +112,7 @@ class Store:
     # --- Manual Todos --------------------------------------------------------
 
     def list_todos(self, *, archived: bool = False) -> list[ManualTodo]:
-        todos, _ = self._read_state()
+        todos, _, _ = self._read_state()
         filtered = [t for t in todos if t.archived is archived]
         if archived:
             filtered.sort(
@@ -116,7 +124,7 @@ class Store:
         return filtered
 
     def get_todo(self, todo_id: str) -> ManualTodo | None:
-        todos, _ = self._read_state()
+        todos, _, _ = self._read_state()
         return next((t for t in todos if t.id == todo_id), None)
 
     def create_todo(self, payload: ManualTodoCreate) -> ManualTodo:
@@ -132,13 +140,13 @@ class Store:
             updated_at=now,
             archived_at=None,
         )
-        todos, urgent = self._read_state()
+        todos, urgent, icebox = self._read_state()
         todos.append(todo)
-        self._write_state(todos, urgent)
+        self._write_state(todos, urgent, icebox)
         return todo
 
     def update_todo(self, todo_id: str, patch: ManualTodoUpdate) -> ManualTodo | None:
-        todos, urgent = self._read_state()
+        todos, urgent, icebox = self._read_state()
         idx = next((i for i, t in enumerate(todos) if t.id == todo_id), None)
         if idx is None:
             return None
@@ -182,16 +190,17 @@ class Store:
             archived_at=archived_at,
         )
         todos[idx] = updated
-        self._write_state(todos, urgent)
+        self._write_state(todos, urgent, icebox)
         return updated
 
     def delete_todo(self, todo_id: str) -> bool:
-        todos, urgent = self._read_state()
+        todos, urgent, icebox = self._read_state()
         remaining = [t for t in todos if t.id != todo_id]
         if len(remaining) == len(todos):
             return False
         urgent = [u for u in urgent if u != todo_id]
-        self._write_state(remaining, urgent)
+        icebox = [i for i in icebox if i != todo_id]
+        self._write_state(remaining, urgent, icebox)
         return True
 
     def todo_to_work_item(self, todo: ManualTodo) -> WorkItem:
@@ -220,21 +229,35 @@ class Store:
             },
         )
 
-    # --- Urgent flags (YAML) -------------------------------------------------
+    # --- Urgent & Icebox flags (YAML) ----------------------------------------
 
     def list_urgent_ids(self) -> set[str]:
-        _, urgent = self._read_state()
+        _, urgent, _ = self._read_state()
         return set(urgent)
 
     def set_urgent(self, item_id: str, urgent: bool) -> bool:
-        todos, urgent_list = self._read_state()
+        todos, urgent_list, icebox_list = self._read_state()
         urgent_set = set(urgent_list)
         if urgent:
             urgent_set.add(item_id)
         else:
             urgent_set.discard(item_id)
-        self._write_state(todos, sorted(urgent_set))
+        self._write_state(todos, sorted(urgent_set), icebox_list)
         return urgent
+
+    def list_icebox_ids(self) -> set[str]:
+        _, _, icebox = self._read_state()
+        return set(icebox)
+
+    def set_icebox(self, item_id: str, icebox: bool) -> bool:
+        todos, urgent_list, icebox_list = self._read_state()
+        icebox_set = set(icebox_list)
+        if icebox:
+            icebox_set.add(item_id)
+        else:
+            icebox_set.discard(item_id)
+        self._write_state(todos, urgent_list, sorted(icebox_set))
+        return icebox
 
     # --- Cached external source snapshots (SQLite) ---------------------------
 

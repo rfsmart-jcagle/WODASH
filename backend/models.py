@@ -37,12 +37,17 @@ class WorkItem(BaseModel):
     jira_key: str | None = None  # extracted ADR-### for cross-linking
     linked_ids: list[str] = Field(default_factory=list)
     urgent: bool = False
+    icebox: bool = False
     updated_at: datetime | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 class UrgentUpdate(BaseModel):
     urgent: bool
+
+
+class IceboxUpdate(BaseModel):
+    icebox: bool
 
 
 class ManualTodoCreate(BaseModel):

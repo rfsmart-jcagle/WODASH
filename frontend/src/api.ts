@@ -86,6 +86,19 @@ export async function setItemUrgent(
   return res.json();
 }
 
+export async function setItemIcebox(
+  itemId: string,
+  icebox: boolean
+): Promise<{ id: string; icebox: boolean }> {
+  const res = await fetch(`/api/items/${encodeURIComponent(itemId)}/icebox`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ icebox }),
+  });
+  if (!res.ok) throw new Error(`Failed to update icebox state (${res.status})`);
+  return res.json();
+}
+
 // export function subscribeSnapshots(
 //   onSnapshot: (snapshot: DashboardSnapshot) => void,
 //   onConnectionChange?: (connected: boolean) => void

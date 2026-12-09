@@ -4,6 +4,7 @@ import {
   createTodo,
   deleteTodo,
   fetchSnapshot,
+  setItemIcebox,
   setItemUrgent,
   triggerRefresh,
   updateTodo,
@@ -129,6 +130,14 @@ export default function App() {
     await setItemUrgent(id, urgent);
   }, []);
 
+  const handleToggleIcebox = useCallback(async (id: string, icebox: boolean) => {
+    setSnapshot((prev) => ({
+      ...prev,
+      items: prev.items.map((item) => (item.id === id ? { ...item, icebox } : item)),
+    }));
+    await setItemIcebox(id, icebox);
+  }, []);
+
   const syncErrors: string[] = [];
   if (!snapshot.sync_status.jira.ok && snapshot.sync_status.jira.error) {
     syncErrors.push(`Jira: ${snapshot.sync_status.jira.error}`);
@@ -228,6 +237,7 @@ export default function App() {
           setTodoModalOpen(true);
         }}
         onToggleUrgent={handleToggleUrgent}
+        onToggleIcebox={handleToggleIcebox}
       />
 
       <TodoModal

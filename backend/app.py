@@ -18,6 +18,7 @@ from backend.github_client import fetch_pr_detail
 from backend.jira_client import fetch_jira_detail
 from backend.models import (
     DashboardSnapshot,
+    IceboxUpdate,
     ManualTodo,
     ManualTodoCreate,
     ManualTodoUpdate,
@@ -160,6 +161,12 @@ def create_app(
         urgent = store.set_urgent(item_id, payload.urgent)
         engine.notify_subscribers()
         return {"id": item_id, "urgent": urgent}
+
+    @app.patch("/api/items/{item_id:path}/icebox")
+    async def set_item_icebox(item_id: str, payload: IceboxUpdate) -> dict[str, Any]:
+        icebox = store.set_icebox(item_id, payload.icebox)
+        engine.notify_subscribers()
+        return {"id": item_id, "icebox": icebox}
 
     @app.get("/api/events")
     async def sse_events() -> StreamingResponse:

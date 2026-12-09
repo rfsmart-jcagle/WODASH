@@ -1,6 +1,7 @@
 import {
   IconAlertHexagon,
   IconAlertTriangle,
+  IconBox,
   IconCheck,
   IconClock,
   IconExternalLink,
@@ -145,6 +146,15 @@ export function WorkItemCard({
               data-tooltip-content="Urgent"
             >
               <IconAlertHexagon size={11} stroke={2.2} /> Urgent
+            </span>
+          )}
+          {item.icebox && (
+            <span
+              className="meta-tag icebox-tag"
+              data-tooltip-id="wodash-tooltip"
+              data-tooltip-content="Icebox"
+            >
+              <IconBox size={11} stroke={2.2} /> Icebox
             </span>
           )}
           {item.source === "jira" && (

@@ -2,6 +2,7 @@ import {
   IconAlertHexagon,
   IconAlertTriangle,
   IconArrowRight,
+  IconBox,
   IconClock,
   IconExternalLink,
   IconGitBranch,
@@ -37,6 +38,7 @@ interface ItemDetailDialogProps {
   onArchiveTodo: (id: string) => void;
   onEditTodo: (item: WorkItem) => void;
   onToggleUrgent: (id: string, urgent: boolean) => Promise<void> | void;
+  onToggleIcebox: (id: string, icebox: boolean) => Promise<void> | void;
 }
 
 function formatDate(iso: string | null): string {
@@ -883,6 +885,7 @@ export function ItemDetailDialog({
   onArchiveTodo,
   onEditTodo,
   onToggleUrgent,
+  onToggleIcebox,
 }: ItemDetailDialogProps) {
   const [data, setData] = useState<ItemDetailResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1006,6 +1009,30 @@ export function ItemDetailDialog({
                   }}
                 />
                 <IconAlertHexagon size={15} stroke={2} />
+              </label>
+            )}
+            {item && (
+              <label
+                className={`icebox-toggle ${item.icebox ? "icebox-toggle-checked" : ""}`}
+                data-tooltip-id="wodash-tooltip"
+                data-tooltip-content="Icebox"
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(item.icebox)}
+                  onChange={(e) => {
+                    const nextIcebox = e.target.checked;
+                    setData((prev) =>
+                      prev ? { ...prev, item: { ...prev.item, icebox: nextIcebox } } : prev
+                    );
+                    Promise.resolve(onToggleIcebox(item.id, nextIcebox)).catch(() => {
+                      setData((prev) =>
+                        prev ? { ...prev, item: { ...prev.item, icebox: !nextIcebox } } : prev
+                      );
+                    });
+                  }}
+                />
+                <IconBox size={15} stroke={2} />
               </label>
             )}
             {item?.url && (

@@ -95,6 +95,8 @@ def test_cached_items_legacy_payload_without_description_loads_gracefully(tmp_pa
     assert len(loaded) == 1
     assert loaded[0].id == "jira:ADR-99"
     assert loaded[0].description is None
+    assert loaded[0].urgent is False
+    assert loaded[0].icebox is False
 
 
 def test_todos_and_urgent_persist_in_yaml_only(tmp_path: Path) -> None:
@@ -105,17 +107,35 @@ def test_todos_and_urgent_persist_in_yaml_only(tmp_path: Path) -> None:
     created = store.create_todo(ManualTodoCreate(title="Check metrics", lane=Lane.IN_PROGRESS))
     store.set_urgent("jira:ADR-900", True)
     store.set_urgent(created.id, True)
+    store.set_icebox("jira:ADR-901", True)
+    store.set_icebox(created.id, True)
 
     assert state_path.is_file()
     raw_yaml = state_path.read_text(encoding="utf-8")
     assert "Check metrics" in raw_yaml
     assert "jira:ADR-900" in raw_yaml
+    assert "jira:ADR-901" in raw_yaml
 
     # Reload from a fresh SQLite cache DB -> persistent state is still intact in YAML
     fresh_store = Store(tmp_path / "fresh-cache.db", state_path=state_path)
     assert [t.title for t in fresh_store.list_todos(archived=False)] == ["Check metrics"]
     assert fresh_store.list_urgent_ids() == {"jira:ADR-900", created.id}
+    assert fresh_store.list_icebox_ids() == {"jira:ADR-901", created.id}
 
-    # Deleting a todo also clears its urgent flag
+    # Deleting a todo also clears its urgent and icebox flags
     assert fresh_store.delete_todo(created.id) is True
     assert fresh_store.list_urgent_ids() == {"jira:ADR-900"}
+    assert fresh_store.list_icebox_ids() == {"jira:ADR-901"}
+
+
+def test_legacy_state_yaml_without_icebox_loads_gracefully(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.yaml"
+    state_path.write_text("urgent:\n- jira:ADR-500\ntodos: []\n", encoding="utf-8")
+
+    store = Store(tmp_path / "cache.db", state_path=state_path)
+    assert store.list_urgent_ids() == {"jira:ADR-500"}
+    assert store.list_icebox_ids() == set()
+
+    store.set_icebox("jira:ADR-501", True)
+    assert store.list_urgent_ids() == {"jira:ADR-500"}
+    assert store.list_icebox_ids() == {"jira:ADR-501"}
