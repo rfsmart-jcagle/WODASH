@@ -1,3 +1,5 @@
+import { IconBox } from "@tabler/icons-react";
+import { partitionIcebox, sortLaneItems } from "../sorting";
 import { LANES, SOURCES, type Lane, type WorkItem } from "../types";
 import { SourceIcon } from "./ItemIcon";
 import { WorkItemCard } from "./WorkItemCard";
@@ -60,22 +62,47 @@ export function GridView({
               </div>
 
               {visibleLanes.map((lane) => {
-                const cellItems = sourceItems.filter((item) => item.lane === lane.id);
+                const cellItems = sortLaneItems(
+                  sourceItems.filter((item) => item.lane === lane.id),
+                  lane.id
+                );
+                const { regularItems, iceboxItems } = partitionIcebox(cellItems);
                 return (
                   <div key={lane.id} className="grid-cell">
                     {cellItems.length === 0 ? (
                       <div className="cell-empty">—</div>
                     ) : (
-                      cellItems.map((item) => (
-                        <WorkItemCard
-                          key={item.id}
-                          item={item}
-                          onSelectItem={onSelectItem}
-                          onMoveTodo={onMoveTodo}
-                          onArchiveTodo={onArchiveTodo}
-                          onEditTodo={onEditTodo}
-                        />
-                      ))
+                      <>
+                        {regularItems.map((item) => (
+                          <WorkItemCard
+                            key={item.id}
+                            item={item}
+                            onSelectItem={onSelectItem}
+                            onMoveTodo={onMoveTodo}
+                            onArchiveTodo={onArchiveTodo}
+                            onEditTodo={onEditTodo}
+                          />
+                        ))}
+                        {iceboxItems.length > 0 && (
+                          <div className="icebox-section">
+                            <div className="icebox-divider">
+                              <span className="icebox-divider-label">
+                                <IconBox size={12} stroke={2} /> Icebox
+                              </span>
+                            </div>
+                            {iceboxItems.map((item) => (
+                              <WorkItemCard
+                                key={item.id}
+                                item={item}
+                                onSelectItem={onSelectItem}
+                                onMoveTodo={onMoveTodo}
+                                onArchiveTodo={onArchiveTodo}
+                                onEditTodo={onEditTodo}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 );

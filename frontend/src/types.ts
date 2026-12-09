@@ -182,7 +182,15 @@ export const LANES: { id: Lane; label: string }[] = [
   { id: "done", label: "Done" },
 ];
 
+export function isEpic(item: WorkItem): boolean {
+  return (
+    item.source === "jira" &&
+    String(item.metadata.issue_type || "").trim().toLowerCase() === "epic"
+  );
+}
+
 export function isFocusItem(item: WorkItem): boolean {
+  if (item.icebox || isEpic(item)) return false;
   return item.lane === "in_progress" || (item.source === "my_prs" && item.lane === "done");
 }
 

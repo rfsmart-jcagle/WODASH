@@ -998,12 +998,19 @@ export function ItemDetailDialog({
                   checked={Boolean(item.urgent)}
                   onChange={(e) => {
                     const nextUrgent = e.target.checked;
+                    const prevUrgent = Boolean(item.urgent);
+                    const prevIcebox = Boolean(item.icebox);
+                    const nextIcebox = nextUrgent ? false : prevIcebox;
                     setData((prev) =>
-                      prev ? { ...prev, item: { ...prev.item, urgent: nextUrgent } } : prev
+                      prev
+                        ? { ...prev, item: { ...prev.item, urgent: nextUrgent, icebox: nextIcebox } }
+                        : prev
                     );
                     Promise.resolve(onToggleUrgent(item.id, nextUrgent)).catch(() => {
                       setData((prev) =>
-                        prev ? { ...prev, item: { ...prev.item, urgent: !nextUrgent } } : prev
+                        prev
+                          ? { ...prev, item: { ...prev.item, urgent: prevUrgent, icebox: prevIcebox } }
+                          : prev
                       );
                     });
                   }}
@@ -1022,12 +1029,19 @@ export function ItemDetailDialog({
                   checked={Boolean(item.icebox)}
                   onChange={(e) => {
                     const nextIcebox = e.target.checked;
+                    const prevUrgent = Boolean(item.urgent);
+                    const prevIcebox = Boolean(item.icebox);
+                    const nextUrgent = nextIcebox ? false : prevUrgent;
                     setData((prev) =>
-                      prev ? { ...prev, item: { ...prev.item, icebox: nextIcebox } } : prev
+                      prev
+                        ? { ...prev, item: { ...prev.item, urgent: nextUrgent, icebox: nextIcebox } }
+                        : prev
                     );
                     Promise.resolve(onToggleIcebox(item.id, nextIcebox)).catch(() => {
                       setData((prev) =>
-                        prev ? { ...prev, item: { ...prev.item, icebox: !nextIcebox } } : prev
+                        prev
+                          ? { ...prev, item: { ...prev.item, urgent: prevUrgent, icebox: prevIcebox } }
+                          : prev
                       );
                     });
                   }}

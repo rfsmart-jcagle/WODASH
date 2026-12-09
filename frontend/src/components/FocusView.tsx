@@ -1,4 +1,5 @@
-import { isFocusItem, type Lane, type Source, type WorkItem } from "../types";
+import { sortLaneItems } from "../sorting";
+import { isFocusItem, type Lane, type WorkItem } from "../types";
 import { WorkItemCard } from "./WorkItemCard";
 
 interface FocusViewProps {
@@ -9,13 +10,6 @@ interface FocusViewProps {
   onEditTodo: (item: WorkItem) => void;
 }
 
-const SOURCE_PRIORITY: Record<Source, number> = {
-  my_prs: 0,
-  prs_to_review: 1,
-  jira: 2,
-  manual_todos: 3,
-};
-
 export function FocusView({
   items,
   onSelectItem,
@@ -24,12 +18,14 @@ export function FocusView({
   onEditTodo,
 }: FocusViewProps) {
   const focusItems = items.filter(isFocusItem);
-  const readyToMerge = focusItems.filter(
-    (item) => item.source === "my_prs" && item.lane === "done"
+  const readyToMerge = sortLaneItems(
+    focusItems.filter((item) => item.source === "my_prs" && item.lane === "done"),
+    "done"
   );
-  const inProgress = focusItems
-    .filter((item) => item.lane === "in_progress")
-    .sort((a, b) => SOURCE_PRIORITY[a.source] - SOURCE_PRIORITY[b.source]);
+  const inProgress = sortLaneItems(
+    focusItems.filter((item) => item.lane === "in_progress"),
+    "in_progress"
+  );
 
   if (focusItems.length === 0) {
     return (

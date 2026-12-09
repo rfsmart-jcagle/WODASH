@@ -1,10 +1,10 @@
 import { IconAlertHexagon, IconBox } from "@tabler/icons-react";
+import { partitionIcebox, sortLaneItems } from "../sorting";
 import {
   LANES,
   SOURCES,
   type ColumnFilter,
   type Lane,
-  type Source,
   type WorkItem,
 } from "../types";
 import { SourceIcon } from "./ItemIcon";
@@ -19,21 +19,6 @@ interface ColumnViewProps {
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
   onEditTodo: (item: WorkItem) => void;
-}
-
-const SOURCE_ORDER: Record<Source, number> = {
-  my_prs: 0,
-  prs_to_review: 1,
-  jira: 2,
-  manual_todos: 3,
-};
-
-function urgencyScore(item: WorkItem): number {
-  const s = item.native_status.toLowerCase();
-  if (s.includes("conflict") || s.includes("ci failing")) return 0;
-  if (s.includes("changes requested") || s.includes("open comment")) return 1;
-  if (s.includes("changes made") || s.includes("approved")) return 2;
-  return 3;
 }
 
 export function ColumnView({
@@ -151,16 +136,12 @@ export function ColumnView({
         }}
       >
         {visibleLanes.map((lane) => {
-          const colItems = filteredItems
-            .filter((item) => item.lane === lane.id)
-            .sort((a, b) => {
-              const sourceDiff = SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source];
-              if (sourceDiff !== 0) return sourceDiff;
-              return urgencyScore(a) - urgencyScore(b);
-            });
+          const colItems = sortLaneItems(
+            filteredItems.filter((item) => item.lane === lane.id),
+            lane.id
+          );
 
-          const regularItems = colItems.filter((item) => !item.icebox);
-          const iceboxItems = colItems.filter((item) => item.icebox);
+          const { regularItems, iceboxItems } = partitionIcebox(colItems);
           const urgentColCount = colItems.filter((item) => item.urgent).length;
 
           return (

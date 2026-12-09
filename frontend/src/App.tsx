@@ -125,7 +125,11 @@ export default function App() {
   const handleToggleUrgent = useCallback(async (id: string, urgent: boolean) => {
     setSnapshot((prev) => ({
       ...prev,
-      items: prev.items.map((item) => (item.id === id ? { ...item, urgent } : item)),
+      items: prev.items.map((item) =>
+        item.id === id
+          ? { ...item, urgent, icebox: urgent ? false : item.icebox }
+          : item
+      ),
     }));
     await setItemUrgent(id, urgent);
   }, []);
@@ -133,7 +137,11 @@ export default function App() {
   const handleToggleIcebox = useCallback(async (id: string, icebox: boolean) => {
     setSnapshot((prev) => ({
       ...prev,
-      items: prev.items.map((item) => (item.id === id ? { ...item, icebox } : item)),
+      items: prev.items.map((item) =>
+        item.id === id
+          ? { ...item, icebox, urgent: icebox ? false : item.urgent }
+          : item
+      ),
     }));
     await setItemIcebox(id, icebox);
   }, []);

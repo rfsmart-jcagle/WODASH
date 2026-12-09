@@ -484,8 +484,18 @@ def link_work_items(items: list[WorkItem]) -> list[WorkItem]:
     return result
 
 
+def is_epic(item: WorkItem) -> bool:
+    """Return True if the item is a Jira Epic."""
+    return (
+        item.source == Source.JIRA
+        and str(item.metadata.get("issue_type") or "").strip().lower() == "epic"
+    )
+
+
 def is_focus_item(item: WorkItem) -> bool:
-    """Focus View shows all In Progress items + approved unmerged My PRs."""
+    """Focus View shows non-icebox, non-epic In Progress items + approved unmerged My PRs."""
+    if item.icebox or is_epic(item):
+        return False
     if item.lane == Lane.IN_PROGRESS:
         return True
     return bool(item.source == Source.MY_PRS and item.lane == Lane.DONE)

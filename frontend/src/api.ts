@@ -76,7 +76,7 @@ export async function deleteTodo(id: string): Promise<void> {
 export async function setItemUrgent(
   itemId: string,
   urgent: boolean
-): Promise<{ id: string; urgent: boolean }> {
+): Promise<{ id: string; urgent: boolean; icebox: boolean }> {
   const res = await fetch(`/api/items/${encodeURIComponent(itemId)}/urgent`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -89,7 +89,7 @@ export async function setItemUrgent(
 export async function setItemIcebox(
   itemId: string,
   icebox: boolean
-): Promise<{ id: string; icebox: boolean }> {
+): Promise<{ id: string; urgent: boolean; icebox: boolean }> {
   const res = await fetch(`/api/items/${encodeURIComponent(itemId)}/icebox`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },

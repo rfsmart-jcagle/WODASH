@@ -369,6 +369,37 @@ def test_focus_view_includes_in_progress_and_approved_my_prs_only() -> None:
     assert is_focus_item(my_pr_waiting) is False
 
 
+def test_focus_view_excludes_icebox_and_epics() -> None:
+    jira_epic = classify_jira_issue(
+        RawJiraIssue(
+            key="ADR-10",
+            summary="Platform Epic",
+            status="In Progress",
+            issue_type="Epic",
+            url="https://j/10",
+        )
+    )
+    jira_icebox = classify_jira_issue(
+        RawJiraIssue(
+            key="ADR-11",
+            summary="Parked task",
+            status="In Progress",
+            issue_type="Task",
+            url="https://j/11",
+        )
+    )
+    my_pr_icebox = classify_my_pr(
+        _make_pr(reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T1)]),
+        ME,
+        EXCLUDE,
+    )
+
+    assert jira_epic and jira_icebox and my_pr_icebox
+    assert is_focus_item(jira_epic) is False
+    assert is_focus_item(jira_icebox.model_copy(update={"icebox": True})) is False
+    assert is_focus_item(my_pr_icebox.model_copy(update={"icebox": True})) is False
+
+
 def test_my_pr_ci_failing_and_merge_conflict_pull_to_in_progress() -> None:
     pr_conflict = _make_pr(
         mergeable="CONFLICTING",

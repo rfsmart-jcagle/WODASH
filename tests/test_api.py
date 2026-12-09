@@ -183,7 +183,7 @@ def test_urgent_flag_persists_across_snapshot_and_detail(tmp_path: Path) -> None
 
         resp = client.patch(f"/api/items/{item_id}/urgent", json={"urgent": True})
         assert resp.status_code == 200
-        assert resp.json() == {"id": item_id, "urgent": True}
+        assert resp.json() == {"id": item_id, "urgent": True, "icebox": False}
 
         snap_after = client.get("/api/snapshot").json()
         assert snap_after["items"][0]["urgent"] is True
@@ -209,7 +209,7 @@ def test_icebox_flag_persists_across_snapshot_and_detail(tmp_path: Path) -> None
 
         resp = client.patch(f"/api/items/{item_id}/icebox", json={"icebox": True})
         assert resp.status_code == 200
-        assert resp.json() == {"id": item_id, "icebox": True}
+        assert resp.json() == {"id": item_id, "urgent": False, "icebox": True}
 
         snap_after = client.get("/api/snapshot").json()
         assert snap_after["items"][0]["icebox"] is True
@@ -221,6 +221,71 @@ def test_icebox_flag_persists_across_snapshot_and_detail(tmp_path: Path) -> None
         resp_off = client.patch(f"/api/items/{item_id}/icebox", json={"icebox": False})
         assert resp_off.status_code == 200
         assert client.get("/api/snapshot").json()["items"][0]["icebox"] is False
+
+
+def test_urgent_and_icebox_mutually_exclusive_and_focus_filters(tmp_path: Path) -> None:
+    now = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+    fake_jira = [
+        RawJiraIssue(
+            key="ADR-950",
+            summary="Big Epic",
+            status="In Progress",
+            issue_type="Epic",
+            url="https://rfsmart-products.atlassian.net/browse/ADR-950",
+            updated_at=now,
+        ),
+        RawJiraIssue(
+            key="ADR-951",
+            summary="Normal Task",
+            status="In Progress",
+            issue_type="Task",
+            url="https://rfsmart-products.atlassian.net/browse/ADR-951",
+            updated_at=now,
+        ),
+    ]
+
+    with (
+        patch("backend.sync.fetch_jira_issues", new=AsyncMock(return_value=fake_jira)),
+        patch("backend.sync.fetch_open_pull_requests", new=AsyncMock(return_value=[])),
+        _make_client(tmp_path) as client,
+    ):
+        assert client.post("/api/refresh").status_code == 200
+
+        # Focus view excludes the Epic, includes the Task
+        focus_ids = [item["id"] for item in client.get("/api/focus").json()]
+        assert focus_ids == ["jira:ADR-951"]
+
+        item_id = "jira:ADR-951"
+
+        # Mark urgent -> urgent=True, icebox=False
+        r1 = client.patch(f"/api/items/{item_id}/urgent", json={"urgent": True})
+        assert r1.status_code == 200
+        assert r1.json() == {"id": item_id, "urgent": True, "icebox": False}
+
+        # Mark icebox -> clears urgent, excludes from focus view
+        r2 = client.patch(f"/api/items/{item_id}/icebox", json={"icebox": True})
+        assert r2.status_code == 200
+        assert r2.json() == {"id": item_id, "urgent": False, "icebox": True}
+        snap = {item["id"]: item for item in client.get("/api/snapshot").json()["items"]}
+        assert snap[item_id]["urgent"] is False
+        assert snap[item_id]["icebox"] is True
+        assert client.get("/api/focus").json() == []
+
+        # Unchecking urgent does not affect icebox
+        r3 = client.patch(f"/api/items/{item_id}/urgent", json={"urgent": False})
+        assert r3.status_code == 200
+        assert r3.json() == {"id": item_id, "urgent": False, "icebox": True}
+
+        # Marking urgent clears icebox and restores item to focus view
+        r4 = client.patch(f"/api/items/{item_id}/urgent", json={"urgent": True})
+        assert r4.status_code == 200
+        assert r4.json() == {"id": item_id, "urgent": True, "icebox": False}
+        assert [item["id"] for item in client.get("/api/focus").json()] == [item_id]
+
+        # Unchecking icebox does not affect urgent
+        r5 = client.patch(f"/api/items/{item_id}/icebox", json={"icebox": False})
+        assert r5.status_code == 200
+        assert r5.json() == {"id": item_id, "urgent": True, "icebox": False}
 
 
 def test_pwa_static_assets_served_with_correct_media_types(tmp_path: Path) -> None:

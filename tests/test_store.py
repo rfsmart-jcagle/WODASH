@@ -104,11 +104,12 @@ def test_todos_and_urgent_persist_in_yaml_only(tmp_path: Path) -> None:
     state_path = tmp_path / "state.yaml"
 
     store = Store(db_path, state_path=state_path)
-    created = store.create_todo(ManualTodoCreate(title="Check metrics", lane=Lane.IN_PROGRESS))
+    urgent_todo = store.create_todo(ManualTodoCreate(title="Check metrics", lane=Lane.IN_PROGRESS))
+    icebox_todo = store.create_todo(ManualTodoCreate(title="Backlog idea", lane=Lane.NOT_STARTED))
     store.set_urgent("jira:ADR-900", True)
-    store.set_urgent(created.id, True)
+    store.set_urgent(urgent_todo.id, True)
     store.set_icebox("jira:ADR-901", True)
-    store.set_icebox(created.id, True)
+    store.set_icebox(icebox_todo.id, True)
 
     assert state_path.is_file()
     raw_yaml = state_path.read_text(encoding="utf-8")
@@ -118,14 +119,53 @@ def test_todos_and_urgent_persist_in_yaml_only(tmp_path: Path) -> None:
 
     # Reload from a fresh SQLite cache DB -> persistent state is still intact in YAML
     fresh_store = Store(tmp_path / "fresh-cache.db", state_path=state_path)
-    assert [t.title for t in fresh_store.list_todos(archived=False)] == ["Check metrics"]
-    assert fresh_store.list_urgent_ids() == {"jira:ADR-900", created.id}
-    assert fresh_store.list_icebox_ids() == {"jira:ADR-901", created.id}
+    assert {t.title for t in fresh_store.list_todos(archived=False)} == {
+        "Check metrics",
+        "Backlog idea",
+    }
+    assert fresh_store.list_urgent_ids() == {"jira:ADR-900", urgent_todo.id}
+    assert fresh_store.list_icebox_ids() == {"jira:ADR-901", icebox_todo.id}
 
     # Deleting a todo also clears its urgent and icebox flags
-    assert fresh_store.delete_todo(created.id) is True
+    assert fresh_store.delete_todo(urgent_todo.id) is True
+    assert fresh_store.delete_todo(icebox_todo.id) is True
     assert fresh_store.list_urgent_ids() == {"jira:ADR-900"}
     assert fresh_store.list_icebox_ids() == {"jira:ADR-901"}
+
+
+def test_urgent_and_icebox_are_mutually_exclusive(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.yaml"
+    store = Store(tmp_path / "cache.db", state_path=state_path)
+    item_id = "jira:ADR-777"
+
+    # Setting urgent clears icebox
+    store.set_icebox(item_id, True)
+    assert store.list_icebox_ids() == {item_id}
+    assert store.list_urgent_ids() == set()
+
+    store.set_urgent(item_id, True)
+    assert store.list_urgent_ids() == {item_id}
+    assert store.list_icebox_ids() == set()
+
+    # Unchecking icebox does not affect urgent
+    store.set_icebox(item_id, False)
+    assert store.list_urgent_ids() == {item_id}
+    assert store.list_icebox_ids() == set()
+
+    # Setting icebox clears urgent
+    store.set_icebox(item_id, True)
+    assert store.list_icebox_ids() == {item_id}
+    assert store.list_urgent_ids() == set()
+
+    # Unchecking urgent does not affect icebox
+    store.set_urgent(item_id, False)
+    assert store.list_icebox_ids() == {item_id}
+    assert store.list_urgent_ids() == set()
+
+    # Persisted cleanly in YAML
+    reloaded = Store(tmp_path / "cache2.db", state_path=state_path)
+    assert reloaded.list_icebox_ids() == {item_id}
+    assert reloaded.list_urgent_ids() == set()
 
 
 def test_legacy_state_yaml_without_icebox_loads_gracefully(tmp_path: Path) -> None:

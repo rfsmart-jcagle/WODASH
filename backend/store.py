@@ -238,11 +238,13 @@ class Store:
     def set_urgent(self, item_id: str, urgent: bool) -> bool:
         todos, urgent_list, icebox_list = self._read_state()
         urgent_set = set(urgent_list)
+        icebox_set = set(icebox_list)
         if urgent:
             urgent_set.add(item_id)
+            icebox_set.discard(item_id)
         else:
             urgent_set.discard(item_id)
-        self._write_state(todos, sorted(urgent_set), icebox_list)
+        self._write_state(todos, sorted(urgent_set), sorted(icebox_set))
         return urgent
 
     def list_icebox_ids(self) -> set[str]:
@@ -251,12 +253,14 @@ class Store:
 
     def set_icebox(self, item_id: str, icebox: bool) -> bool:
         todos, urgent_list, icebox_list = self._read_state()
+        urgent_set = set(urgent_list)
         icebox_set = set(icebox_list)
         if icebox:
             icebox_set.add(item_id)
+            urgent_set.discard(item_id)
         else:
             icebox_set.discard(item_id)
-        self._write_state(todos, urgent_list, sorted(icebox_set))
+        self._write_state(todos, sorted(urgent_set), sorted(icebox_set))
         return icebox
 
     # --- Cached external source snapshots (SQLite) ---------------------------

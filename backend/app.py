@@ -159,14 +159,16 @@ def create_app(
     @app.patch("/api/items/{item_id:path}/urgent")
     async def set_item_urgent(item_id: str, payload: UrgentUpdate) -> dict[str, Any]:
         urgent = store.set_urgent(item_id, payload.urgent)
+        icebox = item_id in store.list_icebox_ids()
         engine.notify_subscribers()
-        return {"id": item_id, "urgent": urgent}
+        return {"id": item_id, "urgent": urgent, "icebox": icebox}
 
     @app.patch("/api/items/{item_id:path}/icebox")
     async def set_item_icebox(item_id: str, payload: IceboxUpdate) -> dict[str, Any]:
         icebox = store.set_icebox(item_id, payload.icebox)
+        urgent = item_id in store.list_urgent_ids()
         engine.notify_subscribers()
-        return {"id": item_id, "icebox": icebox}
+        return {"id": item_id, "urgent": urgent, "icebox": icebox}
 
     @app.get("/api/events")
     async def sse_events() -> StreamingResponse:
