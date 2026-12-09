@@ -9,7 +9,7 @@ import {
   IconRobot,
   IconX,
 } from "@tabler/icons-react";
-import type { Lane, WorkItem } from "../types";
+import { statusBadgeTone, type Lane, type WorkItem } from "../types";
 import { ItemIcon, PlatformBrandIcon } from "./ItemIcon";
 
 interface WorkItemCardProps {
@@ -34,18 +34,6 @@ const SOURCE_LABELS: Record<WorkItem["source"], string> = {
   prs_to_review: "Review",
   manual_todos: "Todo",
 };
-
-function badgeTone(item: WorkItem): string {
-  const s = item.native_status.toLowerCase();
-  if (s.includes("conflict") || s.includes("ci failing")) return "tone-red";
-  if (s.includes("approved") || s.includes("qa complete")) return "tone-green";
-  if (s.includes("changes requested") || s.includes("open comment")) return "tone-amber";
-  if (s.includes("on hold")) return "tone-purple";
-  if (s.includes("draft")) return "tone-muted";
-  if (s.includes("changes made") || s.includes("currently reviewing") || s === "in progress")
-    return "tone-blue";
-  return "tone-neutral";
-}
 
 export function WorkItemCard({
   item,
@@ -126,7 +114,9 @@ export function WorkItemCard({
         </div>
 
         <div className="card-top-right">
-          <span className={`status-badge ${badgeTone(item)}`}>{item.native_status}</span>
+          <span className={`status-badge ${statusBadgeTone(item.native_status)}`}>
+            {item.native_status}
+          </span>
           {item.url && (
             <a
               className="card-ext-link"

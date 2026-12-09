@@ -63,6 +63,7 @@ def parse_jira_response(data: dict[str, Any], cfg: JiraConfig) -> list[RawJiraIs
                 summary=fields.get("summary") or key,
                 status=status_name,
                 url=f"{cfg.site}/browse/{key}",
+                description=fields.get("description") if isinstance(fields.get("description"), str) else "",
                 issue_type=issue_type,
                 story_points=float(story_points) if story_points is not None else None,
                 in_active_sprint=in_active_sprint,
@@ -77,7 +78,7 @@ async def fetch_jira_issues(
     client: httpx.AsyncClient,
 ) -> list[RawJiraIssue]:
     url = f"https://api.atlassian.com/ex/jira/{cfg.cloud_id}/rest/api/2/search/jql"
-    fields = f"summary,status,issuetype,updated,{cfg.story_points_field},{cfg.sprint_field}"
+    fields = f"summary,description,status,issuetype,updated,{cfg.story_points_field},{cfg.sprint_field}"
     response = await client.get(
         url,
         params={

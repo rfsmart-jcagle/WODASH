@@ -407,3 +407,38 @@ def test_pr_metadata_splits_human_vs_copilot_threads_and_computes_size() -> None
     assert item.metadata["unresolved_human_threads"] == 1
     assert item.metadata["unresolved_copilot_threads"] == 1
     assert item.metadata["unresolved_threads"] == 2
+
+
+def test_parse_jira_response_extracts_description_and_handles_null() -> None:
+    from backend.config import JiraConfig
+    from backend.jira_client import parse_jira_response
+
+    cfg = JiraConfig()
+    data = {
+        "issues": [
+            {
+                "key": "ADR-500",
+                "fields": {
+                    "summary": "With description",
+                    "description": "  Investigate slow query in Postgres.  ",
+                    "status": {"name": "In Progress"},
+                    "issuetype": {"name": "Task"},
+                },
+            },
+            {
+                "key": "ADR-501",
+                "fields": {
+                    "summary": "No description",
+                    "description": None,
+                    "status": {"name": "Backlog"},
+                    "issuetype": {"name": "Task"},
+                },
+            },
+        ]
+    }
+    issues = parse_jira_response(data, cfg)
+    assert len(issues) == 2
+    item0 = classify_jira_issue(issues[0])
+    item1 = classify_jira_issue(issues[1])
+    assert item0 is not None and item0.description == "Investigate slow query in Postgres."
+    assert item1 is not None and item1.description is None

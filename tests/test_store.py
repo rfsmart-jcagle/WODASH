@@ -58,6 +58,7 @@ def test_cached_items_round_trip(tmp_path: Path) -> None:
         source=Source.JIRA,
         lane=Lane.IN_PROGRESS,
         title="Cache test",
+        description="Searchable cached description",
         native_status="In Progress",
         jira_key="ADR-100",
     )
@@ -66,6 +67,34 @@ def test_cached_items_round_trip(tmp_path: Path) -> None:
     assert len(loaded) == 1
     assert loaded[0].id == "jira:ADR-100"
     assert loaded[0].lane == Lane.IN_PROGRESS
+    assert loaded[0].description == "Searchable cached description"
+
+
+def test_cached_items_legacy_payload_without_description_loads_gracefully(tmp_path: Path) -> None:
+    import json
+
+    store = Store(tmp_path / "legacy.db")
+    legacy_payload = json.dumps(
+        [
+            {
+                "id": "jira:ADR-99",
+                "source": "jira",
+                "lane": "not_started",
+                "title": "Legacy cached item",
+                "native_status": "Backlog",
+            }
+        ]
+    )
+    with store._connect() as conn:
+        conn.execute(
+            "INSERT INTO cached_items (source, payload_json, updated_at) VALUES (?, ?, ?)",
+            ("jira", legacy_payload, "2026-12-08T00:00:00+00:00"),
+        )
+
+    loaded = store.load_cached_items("jira")
+    assert len(loaded) == 1
+    assert loaded[0].id == "jira:ADR-99"
+    assert loaded[0].description is None
 
 
 def test_todos_and_urgent_persist_in_yaml_only(tmp_path: Path) -> None:

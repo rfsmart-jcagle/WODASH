@@ -32,6 +32,7 @@ class WorkItem(BaseModel):
     native_status: str
     next_action: str | None = None
     subtitle: str | None = None
+    description: str | None = None
     key: str | None = None  # e.g. ADR-123 or repo#45
     jira_key: str | None = None  # extracted ADR-### for cross-linking
     linked_ids: list[str] = Field(default_factory=list)

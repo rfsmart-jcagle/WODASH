@@ -37,6 +37,7 @@ def test_todos_lifecycle_and_snapshot(tmp_path: Path) -> None:
         assert snap["items"][0]["id"] == todo["id"]
         assert snap["items"][0]["source"] == "manual_todos"
         assert snap["items"][0]["lane"] == "in_progress"
+        assert snap["items"][0]["description"] == "Try on 50 queries"
 
         # Appears in focus view
         focus = client.get("/api/focus").json()
@@ -56,6 +57,7 @@ def test_parallel_refresh_combines_and_links_jira_and_github(tmp_path: Path) -> 
         RawJiraIssue(
             key="ADR-900",
             summary="Ship WODASH",
+            description="End-to-end dashboard for Jira and GitHub.",
             status="QA In Progress",
             url="https://rfsmart-products.atlassian.net/browse/ADR-900",
             updated_at=now,
@@ -66,6 +68,7 @@ def test_parallel_refresh_combines_and_links_jira_and_github(tmp_path: Path) -> 
             repo="RF-SMART-ADRIA/ADRIA-App",
             number=101,
             title="ADR-900: Ship WODASH",
+            body="Adds parallel sync and fast detail cache.",
             url="https://github.com/RF-SMART-ADRIA/ADRIA-App/pull/101",
             author="rfsmart-jcagle",
             head_ref_name="ADR-900/ship-wodash",
@@ -90,7 +93,12 @@ def test_parallel_refresh_combines_and_links_jira_and_github(tmp_path: Path) -> 
         assert "jira:ADR-900" in by_id
         assert "my_pr:RF-SMART-ADRIA/ADRIA-App#101" in by_id
         assert by_id["jira:ADR-900"]["linked_ids"] == ["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]
+        assert by_id["jira:ADR-900"]["description"] == "End-to-end dashboard for Jira and GitHub."
         assert by_id["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]["lane"] == "done"
+        assert (
+            by_id["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]["description"]
+            == "Adds parallel sync and fast detail cache."
+        )
 
         # Focus view should include the approved PR, not the waiting Jira ticket
         focus = client.get("/api/focus").json()

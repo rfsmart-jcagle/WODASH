@@ -29,6 +29,7 @@ _REPO_PR_FRAGMENT = """
       nodes {
         number
         title
+        body
         url
         isDraft
         headRefName
@@ -323,6 +324,7 @@ def parse_github_graphql_response(payload: dict[str, Any]) -> list[RawPullReques
                     repo=repo_name,
                     number=int(node["number"]),
                     title=node.get("title") or f"PR #{node['number']}",
+                    body=node.get("body") or "",
                     url=node.get("url") or "",
                     author=author,
                     head_ref_name=node.get("headRefName") or "",

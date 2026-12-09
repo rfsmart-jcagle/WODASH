@@ -15,6 +15,7 @@ export interface WorkItem {
   native_status: string;
   next_action: string | null;
   subtitle: string | null;
+  description?: string | null;
   key: string | null;
   jira_key: string | null;
   linked_ids: string[];
@@ -182,4 +183,16 @@ export const LANES: { id: Lane; label: string }[] = [
 
 export function isFocusItem(item: WorkItem): boolean {
   return item.lane === "in_progress" || (item.source === "my_prs" && item.lane === "done");
+}
+
+export function statusBadgeTone(nativeStatus: string): string {
+  const s = nativeStatus.toLowerCase();
+  if (s.includes("conflict") || s.includes("ci failing")) return "tone-red";
+  if (s.includes("approved") || s.includes("qa complete")) return "tone-green";
+  if (s.includes("changes requested") || s.includes("open comment")) return "tone-amber";
+  if (s.includes("on hold")) return "tone-purple";
+  if (s.includes("draft")) return "tone-muted";
+  if (s.includes("changes made") || s.includes("currently reviewing") || s === "in progress")
+    return "tone-blue";
+  return "tone-neutral";
 }

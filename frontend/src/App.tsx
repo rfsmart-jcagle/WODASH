@@ -14,6 +14,7 @@ import { FocusView } from "./components/FocusView";
 import { GridView } from "./components/GridView";
 import { Header } from "./components/Header";
 import { ItemDetailDialog } from "./components/ItemDetailDialog";
+import { SearchModal } from "./components/SearchModal";
 import { TodoModal } from "./components/TodoModal";
 import {
   isFocusItem,
@@ -42,6 +43,7 @@ export default function App() {
   const [startedOnly, setStartedOnly] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<ColumnFilter>("all");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<WorkItem | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -49,6 +51,17 @@ export default function App() {
   useEffect(() => {
     fetchSnapshot().then(setSnapshot).catch(() => {});
     // return subscribeSnapshots(setSnapshot, setConnected);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const focusCount = useMemo(
@@ -133,6 +146,7 @@ export default function App() {
         onToggleStartedOnly={() => setStartedOnly((prev) => !prev)}
         focusCount={focusCount}
         archivedCount={snapshot.archived_todos.length}
+        onOpenSearch={() => setSearchOpen(true)}
         onOpenArchive={() => setArchiveOpen(true)}
         onOpenNewTodo={() => {
           setEditingTodo(null);
@@ -192,6 +206,16 @@ export default function App() {
           />
         )}
       </main>
+
+      <SearchModal
+        open={searchOpen}
+        items={snapshot.items}
+        onClose={() => setSearchOpen(false)}
+        onSelectItem={(id) => {
+          setSearchOpen(false);
+          setSelectedItemId(id);
+        }}
+      />
 
       <ItemDetailDialog
         itemId={selectedItemId}

@@ -107,12 +107,28 @@ JIRA_STATUS_TO_NEXT_ACTION: dict[str, str] = {
 }
 
 
+MAX_DESCRIPTION_LENGTH = 4000
+
+
+def normalize_description(text: str | None, max_len: int = MAX_DESCRIPTION_LENGTH) -> str | None:
+    """Return a clean, bounded description string for dashboard search, or None if empty."""
+    if not text or not isinstance(text, str):
+        return None
+    cleaned = text.replace("\r\n", "\n").strip()
+    if not cleaned:
+        return None
+    if len(cleaned) > max_len:
+        return cleaned[:max_len].rstrip()
+    return cleaned
+
+
 @dataclass(frozen=True)
 class RawJiraIssue:
     key: str
     summary: str
     status: str
     url: str
+    description: str = ""
     issue_type: str = "Task"
     story_points: float | None = None
     in_active_sprint: bool = False
@@ -136,6 +152,7 @@ def classify_jira_issue(issue: RawJiraIssue) -> WorkItem | None:
         native_status=issue.status,
         next_action=next_action,
         subtitle=issue.key,
+        description=normalize_description(issue.description),
         key=issue.key,
         jira_key=issue.key.upper(),
         updated_at=issue.updated_at,
@@ -174,6 +191,7 @@ class RawPullRequest:
     head_ref_name: str
     is_draft: bool
     updated_at: datetime
+    body: str = ""
     last_commit_at: datetime | None = None
     mergeable: str | None = None  # MERGEABLE, CONFLICTING, UNKNOWN
     checks_state: str | None = None  # SUCCESS, FAILURE, ERROR, PENDING, EXPECTED
@@ -340,6 +358,7 @@ def classify_my_pr(
         native_status=native_status,
         next_action=next_action,
         subtitle=f"{repo_short}#{pr.number}",
+        description=normalize_description(pr.body),
         key=f"{repo_short}#{pr.number}",
         jira_key=jira_key,
         updated_at=pr.updated_at,
@@ -437,6 +456,7 @@ def classify_pr_to_review(
         native_status=native_status,
         next_action=next_action,
         subtitle=f"{repo_short}#{pr.number} · {pr.author}",
+        description=normalize_description(pr.body),
         key=f"{repo_short}#{pr.number}",
         jira_key=jira_key,
         updated_at=pr.updated_at,

@@ -212,6 +212,7 @@ class Store:
             subtitle=todo.notes[:90] + ("…" if len(todo.notes) > 90 else "")
             if todo.notes
             else None,
+            description=todo.notes.strip() or None,
             updated_at=todo.updated_at,
             metadata={
                 "notes": todo.notes,

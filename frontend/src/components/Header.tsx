@@ -5,6 +5,7 @@ import {
   IconPlus,
   IconRefresh,
   IconRunSprint,
+  IconSearch,
   IconTargetArrow,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
@@ -17,6 +18,7 @@ interface HeaderProps {
   onToggleStartedOnly: () => void;
   focusCount: number;
   archivedCount: number;
+  onOpenSearch: () => void;
   onOpenArchive: () => void;
   onOpenNewTodo: () => void;
   syncStatus: SyncStatus;
@@ -41,12 +43,17 @@ export function Header({
   onToggleStartedOnly,
   focusCount,
   archivedCount,
+  onOpenSearch,
   onOpenArchive,
   onOpenNewTodo,
   syncStatus,
   onRefresh,
 }: HeaderProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+  const shortcutLabel = isMac ? "⌘K" : "Ctrl+K";
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 10_000);
@@ -112,6 +119,18 @@ export function Header({
       </div>
 
       <div className="header-right">
+        <button
+          type="button"
+          className="search-trigger"
+          onClick={onOpenSearch}
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content={`Search work items (${shortcutLabel})`}
+        >
+          <IconSearch size={14} stroke={2} />
+          <span>Search</span>
+          <kbd className="kbd-hint">{shortcutLabel}</kbd>
+        </button>
+
         <div className={`sync-pill ${hasError ? "has-error" : ""}`}>
           {syncStatus.syncing ? (
             <span>Syncing…</span>

@@ -9,6 +9,7 @@ import httpx
 
 from backend.github_client import (
     _compute_sized_diff,
+    build_batched_pr_query,
     fetch_pr_detail,
     parse_github_graphql_response,
 )
@@ -78,6 +79,37 @@ def test_parse_github_graphql_response_tracks_total_and_sized_diff_separately() 
     assert pr.changed_files == 4
     assert pr.sized_additions == 63
     assert pr.sized_deletions == 5
+    assert pr.body == ""
+
+
+def test_batched_pr_query_requests_body_and_parser_extracts_it() -> None:
+    query = build_batched_pr_query(["RF-SMART-ADRIA/ADRIA-App"])
+    assert "\n        body\n" in query
+
+    payload = {
+        "data": {
+            "r0": {
+                "nameWithOwner": "RF-SMART-ADRIA/ADRIA-App",
+                "pullRequests": {
+                    "nodes": [
+                        {
+                            "number": 1400,
+                            "title": "Add fuzzy search",
+                            "body": "Implements Cmd+K command palette across PRs and tickets.",
+                            "url": "https://github.com/RF-SMART-ADRIA/ADRIA-App/pull/1400",
+                            "isDraft": False,
+                            "headRefName": "feat/fuzzy-search",
+                            "updatedAt": "2026-12-09T10:00:00Z",
+                            "author": {"login": "rfsmart-jcagle"},
+                        }
+                    ]
+                },
+            }
+        }
+    }
+    prs = parse_github_graphql_response(payload)
+    assert len(prs) == 1
+    assert prs[0].body == "Implements Cmd+K command palette across PRs and tickets."
 
 
 def test_compute_sized_diff_does_not_drop_files_past_graphql_100_file_limit() -> None:

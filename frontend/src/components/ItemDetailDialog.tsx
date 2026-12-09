@@ -15,16 +15,17 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { fetchItemDetail } from "../api";
-import type {
-  ItemDetailResponse,
-  JiraDetail,
-  Lane,
-  PrActivityItem,
-  PrCommitSummary,
-  PrDetail,
-  PrReviewThread,
-  TodoDetail,
-  WorkItem,
+import {
+  statusBadgeTone,
+  type ItemDetailResponse,
+  type JiraDetail,
+  type Lane,
+  type PrActivityItem,
+  type PrCommitSummary,
+  type PrDetail,
+  type PrReviewThread,
+  type TodoDetail,
+  type WorkItem,
 } from "../types";
 import { ItemIcon, PlatformBrandIcon } from "./ItemIcon";
 
@@ -960,6 +961,13 @@ export function ItemDetailDialog({
                 </div>
               )}
               <h2>{item?.title || "Loading…"}</h2>
+              {item && (
+                <div className="detail-status-row">
+                  <span className={`status-badge ${statusBadgeTone(item.native_status)}`}>
+                    {item.native_status}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
