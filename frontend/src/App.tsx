@@ -26,6 +26,13 @@ import {
   type WorkItem,
 } from "./types";
 
+const TODO_LANE_LABELS: Record<Lane, string> = {
+  not_started: "Not Started",
+  in_progress: "In Progress",
+  waiting: "Waiting / Blocked",
+  done: "Done",
+};
+
 const EMPTY_SNAPSHOT: DashboardSnapshot = {
   items: [],
   archived_todos: [],
@@ -83,6 +90,15 @@ export default function App() {
     }
   }, []);
 
+  const syncSnapshot = useCallback(async () => {
+    try {
+      const next = await fetchSnapshot();
+      setSnapshot(next);
+    } catch {
+      // ignore transient fetch errors
+    }
+  }, []);
+
   const handleSaveTodo = useCallback(
     async (data: {
       id?: string;
@@ -106,25 +122,72 @@ export default function App() {
           lane: data.lane,
         });
       }
+      await syncSnapshot();
     },
-    []
+    [syncSnapshot]
   );
 
-  const handleMoveTodo = useCallback(async (id: string, lane: Lane) => {
-    await updateTodo(id, { lane });
-  }, []);
+  const handleMoveTodo = useCallback(
+    async (id: string, lane: Lane) => {
+      const nowIso = new Date().toISOString();
+      setSnapshot((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                lane,
+                native_status: TODO_LANE_LABELS[lane],
+                updated_at: nowIso,
+              }
+            : item
+        ),
+      }));
+      try {
+        await updateTodo(id, { lane });
+      } finally {
+        await syncSnapshot();
+      }
+    },
+    [syncSnapshot]
+  );
 
-  const handleArchiveTodo = useCallback(async (id: string) => {
-    await updateTodo(id, { archived: true });
-  }, []);
+  const handleArchiveTodo = useCallback(
+    async (id: string) => {
+      setSnapshot((prev) => ({
+        ...prev,
+        items: prev.items.filter((item) => item.id !== id),
+      }));
+      try {
+        await updateTodo(id, { archived: true });
+      } finally {
+        await syncSnapshot();
+      }
+    },
+    [syncSnapshot]
+  );
 
-  const handleRestoreTodo = useCallback(async (id: string) => {
-    await updateTodo(id, { archived: false });
-  }, []);
+  const handleRestoreTodo = useCallback(
+    async (id: string) => {
+      try {
+        await updateTodo(id, { archived: false });
+      } finally {
+        await syncSnapshot();
+      }
+    },
+    [syncSnapshot]
+  );
 
-  const handleDeleteTodo = useCallback(async (id: string) => {
-    await deleteTodo(id);
-  }, []);
+  const handleDeleteTodo = useCallback(
+    async (id: string) => {
+      try {
+        await deleteTodo(id);
+      } finally {
+        await syncSnapshot();
+      }
+    },
+    [syncSnapshot]
+  );
 
   const handleToggleUrgent = useCallback(async (id: string, urgent: boolean) => {
     setSnapshot((prev) => ({

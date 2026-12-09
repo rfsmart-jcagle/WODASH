@@ -289,6 +289,8 @@ export function WorkItemCard({
               <button
                 type="button"
                 className="todo-op-btn"
+                title="Edit todo"
+                aria-label="Edit todo"
                 onClick={(e) => {
                   e.stopPropagation();
                   onEditTodo?.(item);
@@ -296,12 +298,13 @@ export function WorkItemCard({
                 data-tooltip-id="wodash-tooltip"
                 data-tooltip-content="Edit todo"
               >
-                <IconPencil size={12} stroke={1.9} />
-                Edit
+                <IconPencil size={13} stroke={1.9} />
               </button>
               <button
                 type="button"
                 className="todo-op-btn todo-op-done"
+                title="Finish and move to Archive"
+                aria-label="Finish and move to Archive"
                 onClick={(e) => {
                   e.stopPropagation();
                   onArchiveTodo?.(item.id);
@@ -309,8 +312,7 @@ export function WorkItemCard({
                 data-tooltip-id="wodash-tooltip"
                 data-tooltip-content="Finish and move to Archive"
               >
-                <IconCheck size={12} stroke={2.2} />
-                Finish
+                <IconCheck size={13} stroke={2.3} />
               </button>
             </div>
           </div>

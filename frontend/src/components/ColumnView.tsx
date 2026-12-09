@@ -202,12 +202,16 @@ export function ColumnView({
                 {lane.id === "in_progress" ? (
                   <span className="col-count col-count-summary">
                     <span>{regularItems.length} To Do</span>
-                    <span className="col-count-sep" aria-hidden="true">
-                      •
-                    </span>
-                    <span className={urgentColCount > 0 ? "col-count-urgent" : undefined}>
-                      {urgentColCount} Urgent
-                    </span>
+                    {urgentColCount > 0 && (
+                      <>
+                        <span className="col-count-sep" aria-hidden="true">
+                          •
+                        </span>
+                        <span className="col-count-urgent">
+                          {urgentColCount} Urgent
+                        </span>
+                      </>
+                    )}
                     <span className="col-count-sep" aria-hidden="true">
                       •
                     </span>

@@ -34,8 +34,8 @@ interface ItemDetailDialogProps {
   itemId: string | null;
   onClose: () => void;
   onNavigateItem: (id: string) => void;
-  onMoveTodo: (id: string, lane: Lane) => void;
-  onArchiveTodo: (id: string) => void;
+  onMoveTodo: (id: string, lane: Lane) => Promise<void> | void;
+  onArchiveTodo: (id: string) => Promise<void> | void;
   onEditTodo: (item: WorkItem) => void;
   onToggleUrgent: (id: string, urgent: boolean) => Promise<void> | void;
   onToggleIcebox: (id: string, icebox: boolean) => Promise<void> | void;
@@ -1186,7 +1186,11 @@ export function ItemDetailDialog({
             <TodoDetailBody
               item={data.item}
               detail={data.detail}
-              onMoveTodo={onMoveTodo}
+              onMoveTodo={(id, lane) => {
+                Promise.resolve(onMoveTodo(id, lane)).finally(() => {
+                  load(id, false);
+                });
+              }}
               onArchiveTodo={onArchiveTodo}
               onEditTodo={onEditTodo}
               onClose={onClose}

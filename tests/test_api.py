@@ -43,6 +43,14 @@ def test_todos_lifecycle_and_snapshot(tmp_path: Path) -> None:
         focus = client.get("/api/focus").json()
         assert len(focus) == 1
 
+        # Moving lanes updates lane and native_status in snapshot
+        move_resp = client.patch(f"/api/todos/{todo['id']}", json={"lane": "waiting"})
+        assert move_resp.status_code == 200
+        assert move_resp.json()["lane"] == "waiting"
+        snap_moved = client.get("/api/snapshot").json()
+        assert snap_moved["items"][0]["lane"] == "waiting"
+        assert snap_moved["items"][0]["native_status"] == "Waiting / Blocked"
+
         # Archive moves it off active items and into archived_todos
         patch_resp = client.patch(f"/api/todos/{todo['id']}", json={"archived": True})
         assert patch_resp.status_code == 200
