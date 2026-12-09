@@ -237,6 +237,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .grid-col-header.lane-in_progress {
@@ -259,6 +260,21 @@ a {
   background: var(--bg);
   padding: 1px 7px;
   border-radius: 999px;
+}
+
+.col-count-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.col-count-sep {
+  color: #484f58;
+}
+
+.col-count-urgent {
+  color: var(--orange);
 }
 
 .grid-body {

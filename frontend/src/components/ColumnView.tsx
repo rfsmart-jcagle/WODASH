@@ -161,12 +161,29 @@ export function ColumnView({
 
           const regularItems = colItems.filter((item) => !item.icebox);
           const iceboxItems = colItems.filter((item) => item.icebox);
+          const urgentColCount = colItems.filter((item) => item.urgent).length;
 
           return (
             <div key={lane.id} className="board-column">
               <div className={`grid-col-header lane-${lane.id}`}>
                 <span>{lane.label}</span>
-                <span className="col-count">{colItems.length}</span>
+                {lane.id === "in_progress" ? (
+                  <span className="col-count col-count-summary">
+                    <span>{regularItems.length} To Do</span>
+                    <span className="col-count-sep" aria-hidden="true">
+                      •
+                    </span>
+                    <span className={urgentColCount > 0 ? "col-count-urgent" : undefined}>
+                      {urgentColCount} Urgent
+                    </span>
+                    <span className="col-count-sep" aria-hidden="true">
+                      •
+                    </span>
+                    <span>{colItems.length} Total</span>
+                  </span>
+                ) : (
+                  <span className="col-count">{colItems.length}</span>
+                )}
               </div>
 
               <div className="column-cards">
