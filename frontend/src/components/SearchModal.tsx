@@ -77,16 +77,18 @@ export function SearchModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const isCtrlNav = e.ctrlKey && !e.metaKey && !e.altKey;
+      const keyLower = e.key.toLowerCase();
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         onClose();
-      } else if (e.key === "ArrowDown") {
+      } else if (e.key === "ArrowDown" || (isCtrlNav && keyLower === "n")) {
         e.preventDefault();
         setActiveIndex((prev) =>
           results.length === 0 ? 0 : (prev + 1) % results.length
         );
-      } else if (e.key === "ArrowUp") {
+      } else if (e.key === "ArrowUp" || (isCtrlNav && keyLower === "p")) {
         e.preventDefault();
         setActiveIndex((prev) =>
           results.length === 0 ? 0 : (prev - 1 + results.length) % results.length
@@ -192,8 +194,8 @@ export function SearchModal({
         <div className="search-footer">
           <div className="search-hints">
             <span>
-              <kbd className="kbd-hint">↑</kbd>
-              <kbd className="kbd-hint">↓</kbd> navigate
+              <kbd className="kbd-hint">↑↓</kbd> /{" "}
+              <kbd className="kbd-hint">^N^P</kbd> navigate
             </span>
             <span>
               <kbd className="kbd-hint">↵</kbd> open
