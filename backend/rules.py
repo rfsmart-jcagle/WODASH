@@ -337,7 +337,7 @@ def classify_my_pr(
                 native_status = f"{unresolved} {noun}"
                 next_action = "Respond to open comments"
     elif has_human_approval:
-        lane = Lane.DONE
+        lane = Lane.IN_PROGRESS
         native_status = "Approved"
         next_action = "Merge PR"
     else:

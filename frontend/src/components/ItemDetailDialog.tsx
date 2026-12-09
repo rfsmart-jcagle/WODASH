@@ -217,7 +217,7 @@ function AtAGlanceRow({ data }: { data: ItemDetailResponse }) {
       );
       const requested = humanRequests.length > 0;
 
-      if (item.lane === "done") {
+      if (item.lane === "done" || item.native_status.toLowerCase() === "approved") {
         facts.push(
           <span key="approved" className="fact-text fact-text-ok">
             Approved!

@@ -1048,6 +1048,39 @@ button.link-chip:hover {
   border-color: var(--ice);
 }
 
+.epics-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.epics-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--purple);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.epics-divider::before,
+.epics-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(188, 140, 255, 0.28);
+}
+
+.epics-divider-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
 .icebox-section {
   display: flex;
   flex-direction: column;

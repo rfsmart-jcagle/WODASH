@@ -219,15 +219,16 @@ def test_my_pr_infrastructure_review_request_does_not_count_for_state(team_name:
     assert item3.metadata["pending_reviewers"] == ["rfsmart-nlahaise"]
 
 
-def test_my_pr_approved_with_no_unresolved_threads_is_done() -> None:
+def test_my_pr_approved_with_no_unresolved_threads_is_in_progress() -> None:
     pr = _make_pr(
         reviews=[RawReview(author="rfsmart-jswingle", state="APPROVED", submitted_at=T1)],
         review_threads=[RawReviewThread(is_resolved=True, is_outdated=False, author="rfsmart-jswingle")],
     )
     item = classify_my_pr(pr, ME, EXCLUDE)
     assert item is not None
-    assert item.lane == Lane.DONE
-    assert "Approved" in item.native_status
+    assert item.lane == Lane.IN_PROGRESS
+    assert item.native_status == "Approved"
+    assert item.next_action == "Merge PR"
 
 
 def test_my_pr_approved_but_unresolved_thread_stays_in_progress() -> None:

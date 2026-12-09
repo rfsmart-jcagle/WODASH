@@ -139,7 +139,7 @@ export function ItemIcon({ item, size = 15 }: ItemIconProps) {
         </span>
       );
     }
-    if (item.lane === "done") {
+    if (item.lane === "done" || item.native_status.toLowerCase() === "approved") {
       return (
         <span
           data-tooltip-id="wodash-tooltip"

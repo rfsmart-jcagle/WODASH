@@ -18,12 +18,15 @@ export function FocusView({
   onEditTodo,
 }: FocusViewProps) {
   const focusItems = items.filter(isFocusItem);
+  const isReadyToMerge = (item: WorkItem) =>
+    item.source === "my_prs" &&
+    (item.lane === "done" || item.native_status.toLowerCase() === "approved");
   const readyToMerge = sortLaneItems(
-    focusItems.filter((item) => item.source === "my_prs" && item.lane === "done"),
-    "done"
+    focusItems.filter(isReadyToMerge),
+    "in_progress"
   );
   const inProgress = sortLaneItems(
-    focusItems.filter((item) => item.lane === "in_progress"),
+    focusItems.filter((item) => item.lane === "in_progress" && !isReadyToMerge(item)),
     "in_progress"
   );
 

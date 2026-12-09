@@ -94,7 +94,9 @@ def test_parallel_refresh_combines_and_links_jira_and_github(tmp_path: Path) -> 
         assert "my_pr:RF-SMART-ADRIA/ADRIA-App#101" in by_id
         assert by_id["jira:ADR-900"]["linked_ids"] == ["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]
         assert by_id["jira:ADR-900"]["description"] == "End-to-end dashboard for Jira and GitHub."
-        assert by_id["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]["lane"] == "done"
+        assert by_id["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]["lane"] == "in_progress"
+        assert by_id["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]["native_status"] == "Approved"
+        assert by_id["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]["next_action"] == "Merge PR"
         assert (
             by_id["my_pr:RF-SMART-ADRIA/ADRIA-App#101"]["description"]
             == "Adds parallel sync and fast detail cache."

@@ -1,6 +1,7 @@
-import { IconAlertHexagon, IconBox } from "@tabler/icons-react";
+import { IconAlertHexagon, IconBolt, IconBox } from "@tabler/icons-react";
 import { partitionIcebox, sortLaneItems } from "../sorting";
 import {
+  isEpic,
   LANES,
   SOURCES,
   type ColumnFilter,
@@ -141,7 +142,14 @@ export function ColumnView({
             lane.id
           );
 
-          const { regularItems, iceboxItems } = partitionIcebox(colItems);
+          const { regularItems: nonIceboxItems, iceboxItems } = partitionIcebox(colItems);
+          const isInProgress = lane.id === "in_progress";
+          const regularItems = isInProgress
+            ? nonIceboxItems.filter((item) => !isEpic(item))
+            : nonIceboxItems;
+          const epicItems = isInProgress
+            ? nonIceboxItems.filter((item) => isEpic(item))
+            : [];
           const urgentColCount = colItems.filter((item) => item.urgent).length;
 
           return (
@@ -183,6 +191,26 @@ export function ColumnView({
                         onEditTodo={onEditTodo}
                       />
                     ))}
+                    {epicItems.length > 0 && (
+                      <div className="epics-section">
+                        <div className="epics-divider">
+                          <span className="epics-divider-label">
+                            <IconBolt size={12} stroke={2} /> Epics
+                          </span>
+                        </div>
+                        {epicItems.map((item) => (
+                          <WorkItemCard
+                            key={item.id}
+                            item={item}
+                            showLinkedJira={false}
+                            onSelectItem={onSelectItem}
+                            onMoveTodo={onMoveTodo}
+                            onArchiveTodo={onArchiveTodo}
+                            onEditTodo={onEditTodo}
+                          />
+                        ))}
+                      </div>
+                    )}
                     {iceboxItems.length > 0 && (
                       <div className="icebox-section">
                         <div className="icebox-divider">
