@@ -189,9 +189,17 @@ export function isEpic(item: WorkItem): boolean {
   );
 }
 
+export function isInCurrentSprint(item: WorkItem): boolean {
+  return item.source === "jira" && Boolean(item.metadata.in_active_sprint);
+}
+
 export function isFocusItem(item: WorkItem): boolean {
   if (item.icebox || isEpic(item)) return false;
-  return item.lane === "in_progress" || (item.source === "my_prs" && item.lane === "done");
+  return (
+    item.lane === "in_progress" ||
+    (item.lane === "not_started" && isInCurrentSprint(item)) ||
+    (item.source === "my_prs" && item.lane === "done")
+  );
 }
 
 export function statusBadgeTone(nativeStatus: string): string {

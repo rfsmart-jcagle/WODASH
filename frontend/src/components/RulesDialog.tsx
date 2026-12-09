@@ -121,8 +121,8 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
               <div className="rules-view-pill-card">
                 <strong>Focus View</strong>
                 <span>
-                  Streamlined action list of only non-Icebox, non-Epic items needing action or
-                  ready to merge.
+                  Streamlined action list of only non-Icebox, non-Epic items needing action,
+                  ready to merge, or Not Started in the current sprint.
                 </span>
               </div>
             </div>
@@ -170,7 +170,8 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                 <p>
                   Moved into a separate <strong>Icebox</strong> section at the bottom of every
                   column and grid cell, hidden in Focus View, and excluded from the{" "}
-                  <strong>In Progress</strong> <code>To Do</code> count.
+                  <strong>In Progress</strong> <code>To Do</code> count and the{" "}
+                  <strong>Not Started</strong> <code>In Current Sprint</code> count.
                 </p>
               </div>
             </div>
@@ -185,6 +186,10 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                   <li>
                     <strong>Source priority:</strong> My PRs → PRs to Review → Jira Tickets → Manual
                     Todos
+                  </li>
+                  <li>
+                    <strong>Current sprint first (Jira tickets):</strong> Jira tickets in the
+                    active sprint always sort ahead of non-sprint Jira tickets within any Jira group
                   </li>
                   <li>
                     <strong>Status urgency:</strong> Merge Conflict / CI Failing → Changes Requested
@@ -438,6 +443,13 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                   </tr>
                 </tbody>
               </table>
+              <p className="rules-footnote">
+                <strong>Current sprint:</strong> Non-Icebox <strong>Not Started</strong> Jira
+                tickets in the active sprint are counted in the <strong>Not Started</strong>{" "}
+                column&apos;s <code>In Current Sprint</code> summary and appear in{" "}
+                <strong>Focus View</strong> (excluding Epics). Within any group of Jira tickets,
+                current sprint tickets always sort first.
+              </p>
             </div>
 
             {/* Manual Todos */}
@@ -488,8 +500,9 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                 <h4>What Shows Up in Focus View</h4>
                 <ul className="rules-list">
                   <li>
-                    Includes all <strong>In Progress</strong> items (plus any{" "}
-                    <strong>My PRs</strong> in <strong>Done</strong>), excluding{" "}
+                    Includes all <strong>In Progress</strong> items, <strong>Not Started</strong>{" "}
+                    Jira tickets in the <strong>current sprint</strong>, and any{" "}
+                    <strong>My PRs</strong> in <strong>Done</strong> — excluding{" "}
                     <strong>Icebox</strong> items and Jira <strong>Epics</strong>.
                   </li>
                   <li>
@@ -497,7 +510,12 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                   </li>
                   <li>
                     <strong>In Progress — Needs Your Action</strong> group: all other qualifying
-                    In Progress items, sorted by Urgent → source → status priority.
+                    In Progress items, sorted by Urgent → source → current sprint (Jira) → status
+                    priority.
+                  </li>
+                  <li>
+                    <strong>Not Started</strong> group: qualifying Not Started Jira tickets in the
+                    current sprint, sorted by Urgent → current sprint → status priority.
                   </li>
                 </ul>
               </div>

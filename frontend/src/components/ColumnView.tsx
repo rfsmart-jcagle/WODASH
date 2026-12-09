@@ -11,6 +11,7 @@ import { useState } from "react";
 import { partitionIcebox, sortLaneItems } from "../sorting";
 import {
   isEpic,
+  isInCurrentSprint,
   LANES,
   SOURCES,
   type ColumnFilter,
@@ -196,6 +197,10 @@ export function ColumnView({
             ? nonIceboxItems.filter((item) => isEpic(item))
             : [];
           const urgentColCount = colItems.filter((item) => item.urgent).length;
+          const currentSprintColCount =
+            lane.id === "not_started"
+              ? nonIceboxItems.filter((item) => isInCurrentSprint(item)).length
+              : 0;
 
           return (
             <div key={lane.id} className="board-column">
@@ -204,6 +209,24 @@ export function ColumnView({
                 {lane.id === "in_progress" ? (
                   <span className="col-count col-count-summary">
                     <span>{regularItems.length} To Do</span>
+                    {urgentColCount > 0 && (
+                      <>
+                        <span className="col-count-sep" aria-hidden="true">
+                          •
+                        </span>
+                        <span className="col-count-urgent">
+                          {urgentColCount} Urgent
+                        </span>
+                      </>
+                    )}
+                    <span className="col-count-sep" aria-hidden="true">
+                      •
+                    </span>
+                    <span>{colItems.length} Total</span>
+                  </span>
+                ) : lane.id === "not_started" ? (
+                  <span className="col-count col-count-summary">
+                    <span>{currentSprintColCount} In Current Sprint</span>
                     {urgentColCount > 0 && (
                       <>
                         <span className="col-count-sep" aria-hidden="true">

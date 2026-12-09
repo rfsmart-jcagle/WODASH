@@ -1,4 +1,4 @@
-import type { Lane, Source, WorkItem } from "./types";
+import { isInCurrentSprint, type Lane, type Source, type WorkItem } from "./types";
 
 const SOURCE_ORDER: Record<Source, number> = {
   my_prs: 0,
@@ -25,6 +25,13 @@ export function sortLaneItems(items: WorkItem[], lane: Lane): WorkItem[] {
     }
     const sourceDiff = SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source];
     if (sourceDiff !== 0) return sourceDiff;
+    if (a.source === "jira" && b.source === "jira") {
+      const aSprint = isInCurrentSprint(a);
+      const bSprint = isInCurrentSprint(b);
+      if (aSprint !== bSprint) {
+        return aSprint ? -1 : 1;
+      }
+    }
     return statusPriorityScore(a) - statusPriorityScore(b);
   });
 }

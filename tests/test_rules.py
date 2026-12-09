@@ -17,6 +17,7 @@ from backend.rules import (
     classify_pr_to_review,
     extract_jira_key,
     is_focus_item,
+    is_in_current_sprint,
     link_work_items,
 )
 
@@ -164,7 +165,7 @@ def test_my_pr_unresolved_threads_stay_in_progress_until_rerequest() -> None:
     item_after = classify_my_pr(pr_after, ME, EXCLUDE)
     assert item_after is not None
     assert item_after.lane == Lane.WAITING
-    assert item_after.native_status == "Re-review Requested"
+    assert item_after.native_status == "Awaiting Re-review"
 
 
 def test_my_pr_changes_requested_moves_to_waiting_once_rerequested() -> None:
@@ -215,7 +216,7 @@ def test_my_pr_infrastructure_review_request_does_not_count_for_state(team_name:
     item3 = classify_my_pr(pr_with_human, ME, EXCLUDE)
     assert item3 is not None
     assert item3.lane == Lane.WAITING
-    assert item3.native_status == "Re-review Requested"
+    assert item3.native_status == "Awaiting Re-review"
     assert item3.metadata["pending_reviewers"] == ["rfsmart-nlahaise"]
 
 
@@ -399,6 +400,102 @@ def test_focus_view_excludes_icebox_and_epics() -> None:
     assert is_focus_item(jira_epic) is False
     assert is_focus_item(jira_icebox.model_copy(update={"icebox": True})) is False
     assert is_focus_item(my_pr_icebox.model_copy(update={"icebox": True})) is False
+
+
+def test_focus_view_includes_not_started_in_current_sprint_only() -> None:
+    jira_sprint = classify_jira_issue(
+        RawJiraIssue(
+            key="ADR-20",
+            summary="Sprint task",
+            status="Selected for Development",
+            in_active_sprint=True,
+            url="https://j/20",
+        )
+    )
+    jira_backlog = classify_jira_issue(
+        RawJiraIssue(
+            key="ADR-21",
+            summary="Backlog task",
+            status="Backlog",
+            in_active_sprint=False,
+            url="https://j/21",
+        )
+    )
+    jira_sprint_epic = classify_jira_issue(
+        RawJiraIssue(
+            key="ADR-22",
+            summary="Sprint epic",
+            status="Selected for Development",
+            issue_type="Epic",
+            in_active_sprint=True,
+            url="https://j/22",
+        )
+    )
+    review_pr_not_started = classify_pr_to_review(
+        _make_pr(author="rfsmart-nlahaise"),
+        ME,
+        EXCLUDE,
+    )
+
+    assert jira_sprint and jira_backlog and jira_sprint_epic and review_pr_not_started
+    assert is_in_current_sprint(jira_sprint) is True
+    assert is_in_current_sprint(jira_backlog) is False
+    assert is_in_current_sprint(review_pr_not_started) is False
+
+    assert is_focus_item(jira_sprint) is True
+    assert is_focus_item(jira_backlog) is False
+    assert is_focus_item(jira_sprint.model_copy(update={"icebox": True})) is False
+    assert is_focus_item(jira_sprint_epic) is False
+    assert is_focus_item(review_pr_not_started) is False
+
+
+def test_parse_jira_response_detects_active_sprint() -> None:
+    from backend.config import JiraConfig
+    from backend.jira_client import parse_jira_response
+
+    cfg = JiraConfig()
+    data = {
+        "issues": [
+            {
+                "key": "ADR-600",
+                "fields": {
+                    "summary": "Active sprint issue",
+                    "status": {"name": "Selected for Development"},
+                    "issuetype": {"name": "Story"},
+                    cfg.sprint_field: [
+                        {"id": 1, "name": "Sprint 1", "state": "closed"},
+                        {"id": 2, "name": "Sprint 2", "state": "active"},
+                    ],
+                },
+            },
+            {
+                "key": "ADR-601",
+                "fields": {
+                    "summary": "Future sprint issue",
+                    "status": {"name": "Backlog"},
+                    "issuetype": {"name": "Task"},
+                    cfg.sprint_field: [
+                        {"id": 3, "name": "Sprint 3", "state": "future"},
+                    ],
+                },
+            },
+            {
+                "key": "ADR-602",
+                "fields": {
+                    "summary": "No sprint issue",
+                    "status": {"name": "Backlog"},
+                    "issuetype": {"name": "Task"},
+                    cfg.sprint_field: None,
+                },
+            },
+        ]
+    }
+    issues = parse_jira_response(data, cfg)
+    assert [i.in_active_sprint for i in issues] == [True, False, False]
+    items = [classify_jira_issue(i) for i in issues]
+    assert items[0] is not None and is_in_current_sprint(items[0]) is True
+    assert items[1] is not None and is_in_current_sprint(items[1]) is False
+    assert items[2] is not None and is_in_current_sprint(items[2]) is False
 
 
 def test_my_pr_ci_failing_and_merge_conflict_pull_to_in_progress() -> None:

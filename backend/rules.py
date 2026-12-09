@@ -492,10 +492,17 @@ def is_epic(item: WorkItem) -> bool:
     )
 
 
+def is_in_current_sprint(item: WorkItem) -> bool:
+    """Return True if the item is a Jira ticket in an active sprint."""
+    return item.source == Source.JIRA and bool(item.metadata.get("in_active_sprint"))
+
+
 def is_focus_item(item: WorkItem) -> bool:
-    """Focus View shows non-icebox, non-epic In Progress items + approved unmerged My PRs."""
+    """Focus View shows non-icebox, non-epic In Progress items, current-sprint Not Started items, and approved unmerged My PRs."""
     if item.icebox or is_epic(item):
         return False
     if item.lane == Lane.IN_PROGRESS:
+        return True
+    if item.lane == Lane.NOT_STARTED and is_in_current_sprint(item):
         return True
     return bool(item.source == Source.MY_PRS and item.lane == Lane.DONE)

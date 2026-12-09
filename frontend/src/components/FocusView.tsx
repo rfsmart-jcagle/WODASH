@@ -29,14 +29,18 @@ export function FocusView({
     focusItems.filter((item) => item.lane === "in_progress" && !isReadyToMerge(item)),
     "in_progress"
   );
+  const notStarted = sortLaneItems(
+    focusItems.filter((item) => item.lane === "not_started"),
+    "not_started"
+  );
 
   if (focusItems.length === 0) {
     return (
       <section className="focus-empty">
         <h2>All clear right now</h2>
         <p>
-          Nothing is currently In Progress or approved and waiting to merge. Switch to
-          Grid View to pick up your next item.
+          Nothing is currently In Progress, Not Started in the current sprint, or approved
+          and waiting to merge. Switch to Grid View to pick up your next item.
         </p>
       </section>
     );
@@ -71,6 +75,28 @@ export function FocusView({
           </div>
           <div className="focus-list">
             {inProgress.map((item) => (
+              <WorkItemCard
+                key={item.id}
+                item={item}
+                showLinkedJira={false}
+                onSelectItem={onSelectItem}
+                onMoveTodo={onMoveTodo}
+                onArchiveTodo={onArchiveTodo}
+                onEditTodo={onEditTodo}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {notStarted.length > 0 && (
+        <div className="focus-group">
+          <div className="focus-group-header">
+            <h2>Not Started</h2>
+            <span className="col-count">{notStarted.length}</span>
+          </div>
+          <div className="focus-list">
+            {notStarted.map((item) => (
               <WorkItemCard
                 key={item.id}
                 item={item}
