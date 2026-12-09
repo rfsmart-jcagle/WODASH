@@ -207,14 +207,23 @@ def create_app(
 
     # Serve built React frontend if present
     if FRONTEND_DIST.is_dir():
+        dist_root = FRONTEND_DIST.resolve()
         assets_dir = FRONTEND_DIST / "assets"
         if assets_dir.is_dir():
             app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
         @app.get("/{full_path:path}")
         async def serve_spa(full_path: str) -> FileResponse:
-            candidate = FRONTEND_DIST / full_path
-            if full_path and candidate.is_file():
+            candidate = (FRONTEND_DIST / full_path).resolve()
+            if full_path and candidate.is_relative_to(dist_root) and candidate.is_file():
+                if candidate.suffix == ".webmanifest":
+                    return FileResponse(str(candidate), media_type="application/manifest+json")
+                if candidate.name == "sw.js":
+                    return FileResponse(
+                        str(candidate),
+                        media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache"},
+                    )
                 return FileResponse(str(candidate))
             return FileResponse(str(FRONTEND_DIST / "index.html"))
 

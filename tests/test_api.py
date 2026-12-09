@@ -186,3 +186,38 @@ def test_urgent_flag_persists_across_snapshot_and_detail(tmp_path: Path) -> None
         resp_off = client.patch(f"/api/items/{item_id}/urgent", json={"urgent": False})
         assert resp_off.status_code == 200
         assert client.get("/api/snapshot").json()["items"][0]["urgent"] is False
+
+
+def test_pwa_static_assets_served_with_correct_media_types(tmp_path: Path) -> None:
+    dist_dir = tmp_path / "dist"
+    dist_dir.mkdir()
+    (dist_dir / "index.html").write_text("<html><body>WODASH</body></html>", encoding="utf-8")
+    (dist_dir / "manifest.webmanifest").write_text('{"name":"WODASH"}', encoding="utf-8")
+    (dist_dir / "sw.js").write_text("self.addEventListener('install', () => {});", encoding="utf-8")
+    (dist_dir / "icon-192.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+
+    cfg = AppConfig(
+        db_path=str(tmp_path / "pwa.db"),
+        state_path=str(tmp_path / "state.yaml"),
+    )
+    with patch("backend.app.FRONTEND_DIST", dist_dir):
+        app = create_app(cfg, enable_polling=False)
+        with TestClient(app) as client:
+            manifest = client.get("/manifest.webmanifest")
+            assert manifest.status_code == 200
+            assert manifest.headers["content-type"].startswith("application/manifest+json")
+            assert manifest.json() == {"name": "WODASH"}
+
+            sw = client.get("/sw.js")
+            assert sw.status_code == 200
+            assert sw.headers["content-type"].startswith("application/javascript")
+            assert sw.headers.get("cache-control") == "no-cache"
+
+            icon = client.get("/icon-192.png")
+            assert icon.status_code == 200
+            assert icon.headers["content-type"].startswith("image/png")
+
+            # Unknown paths still fall back to index.html for SPA routing
+            spa = client.get("/some/client/route")
+            assert spa.status_code == 200
+            assert "WODASH" in spa.text
