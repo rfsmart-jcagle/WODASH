@@ -59,6 +59,15 @@ export interface DashboardSnapshot {
   sync_status: SyncStatus;
 }
 
+export interface JiraSubItem {
+  key: string;
+  summary: string;
+  status: string;
+  status_category?: string | null;
+  issue_type: string;
+  url: string;
+}
+
 export interface JiraDetail {
   kind: "jira";
   key: string;
@@ -72,6 +81,7 @@ export interface JiraDetail {
   labels: string[];
   sprint: string | null;
   parent: { key: string; summary: string | null; url: string | null } | null;
+  sub_items?: JiraSubItem[];
   description: string;
   comments: { author: string; body: string; created_at: string | null }[];
   created_at: string | null;
@@ -212,4 +222,29 @@ export function statusBadgeTone(nativeStatus: string): string {
   if (s.includes("changes made") || s.includes("currently reviewing") || s === "in progress")
     return "tone-blue";
   return "tone-neutral";
+}
+
+export function subItemStatusTone(status: string, statusCategory?: string | null): string {
+  const direct = statusBadgeTone(status);
+  if (direct !== "tone-neutral") return direct;
+  const cat = (statusCategory || "").toLowerCase();
+  const s = status.toLowerCase();
+  if (
+    cat === "done" ||
+    s.includes("done") ||
+    s.includes("closed") ||
+    s.includes("resolved") ||
+    s.includes("released")
+  ) {
+    return "tone-green";
+  }
+  if (
+    cat === "indeterminate" ||
+    s.includes("in progress") ||
+    s.includes("review") ||
+    s.includes("qa")
+  ) {
+    return "tone-blue";
+  }
+  return "tone-muted";
 }

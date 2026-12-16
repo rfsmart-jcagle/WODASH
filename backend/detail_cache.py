@@ -115,6 +115,10 @@ class DetailCache:
         if entry is None:
             return None
 
+        if entry.detail.get("kind") == "jira" and "sub_items" not in entry.detail:
+            self._entries.pop(item.id, None)
+            return None
+
         fingerprint = compute_item_fingerprint(item)
         if entry.fingerprint != fingerprint:
             self._entries.pop(item.id, None)

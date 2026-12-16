@@ -1350,6 +1350,60 @@ button.link-chip:hover {
   font-size: 11px;
 }
 
+.sub-items-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 64px;
+  background: rgba(13, 17, 23, 0.45);
+  border-bottom: 1px solid var(--border);
+}
+
+.sub-items-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sub-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.sub-item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.sub-item-key {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+
+.sub-item-summary {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-item-status {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
 .detail-body {
   padding: 28px 64px 36px;
   overflow-y: auto;

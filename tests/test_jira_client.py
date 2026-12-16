@@ -1,0 +1,181 @@
+"""Tests for Jira client detail fetching, subtasks, and Epic child issues."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+from unittest.mock import patch
+
+import httpx
+
+from backend.config import JiraConfig
+from backend.jira_client import fetch_jira_detail
+
+
+def _cfg() -> JiraConfig:
+    return JiraConfig(
+        site="https://rfsmart-products.atlassian.net",
+        cloud_id="cloud-123",
+        project="ADR",
+    )
+
+
+def _mock_client(routes: list[tuple[str, dict[str, Any]]]) -> tuple[httpx.AsyncClient, list[httpx.Request]]:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        path = request.url.path
+        for suffix, payload in routes:
+            if path.endswith(suffix):
+                return httpx.Response(200, json=payload)
+        return httpx.Response(404, json={"error": f"unmatched {path}"})
+
+    transport = httpx.MockTransport(handler)
+    return httpx.AsyncClient(transport=transport), requests
+
+
+def test_fetch_jira_detail_parses_subtasks_without_epic_search() -> None:
+    issue_payload = {
+        "key": "ADR-960",
+        "fields": {
+            "summary": "Add SCP support cases",
+            "status": {"name": "In Progress"},
+            "issuetype": {"name": "Task"},
+            "description": "Main task",
+            "labels": [],
+            "comment": {"comments": []},
+            "subtasks": [
+                {
+                    "key": "ADR-1088",
+                    "fields": {
+                        "summary": "Deploy SCP change to ADRIA-Data",
+                        "status": {
+                            "name": "Backlog",
+                            "statusCategory": {"key": "new", "name": "To Do"},
+                        },
+                        "issuetype": {"name": "Sub-task"},
+                    },
+                },
+                {
+                    "key": "ADR-1089",
+                    "fields": {
+                        "summary": "Add SCP to SS 10371",
+                        "status": {
+                            "name": "Closed",
+                            "statusCategory": {"key": "done", "name": "Done"},
+                        },
+                        "issuetype": {"name": "Sub-task"},
+                    },
+                },
+            ],
+        },
+    }
+
+    async def _run() -> None:
+        client, requests = _mock_client([("/issue/ADR-960", issue_payload)])
+        async with client:
+            with patch("backend.jira_client.get_jira_credentials", return_value=("u@example.com", "tok")):
+                detail = await fetch_jira_detail("ADR-960", _cfg(), client)
+
+        assert len(requests) == 1
+        assert "subtasks" in str(requests[0].url)
+        assert detail["sub_items"] == [
+            {
+                "key": "ADR-1088",
+                "summary": "Deploy SCP change to ADRIA-Data",
+                "status": "Backlog",
+                "status_category": "new",
+                "issue_type": "Sub-task",
+                "url": "https://rfsmart-products.atlassian.net/browse/ADR-1088",
+            },
+            {
+                "key": "ADR-1089",
+                "summary": "Add SCP to SS 10371",
+                "status": "Closed",
+                "status_category": "done",
+                "issue_type": "Sub-task",
+                "url": "https://rfsmart-products.atlassian.net/browse/ADR-1089",
+            },
+        ]
+
+    asyncio.run(_run())
+
+
+def test_fetch_jira_detail_epic_fetches_parent_children_and_deduplicates() -> None:
+    epic_payload = {
+        "key": "ADR-856",
+        "fields": {
+            "summary": "Retire Customer Intel",
+            "status": {"name": "In Progress"},
+            "issuetype": {"name": "Epic"},
+            "description": "Epic description",
+            "labels": [],
+            "comment": {"comments": []},
+            "subtasks": [
+                {
+                    "key": "ADR-845",
+                    "fields": {
+                        "summary": "Duplicate child already in subtasks",
+                        "status": {
+                            "name": "Closed",
+                            "statusCategory": {"key": "done", "name": "Done"},
+                        },
+                        "issuetype": {"name": "Story"},
+                    },
+                },
+            ],
+        },
+    }
+    search_payload = {
+        "issues": [
+            {
+                "key": "ADR-845",
+                "fields": {
+                    "summary": "Duplicate child from JQL",
+                    "status": {
+                        "name": "Closed",
+                        "statusCategory": {"key": "done", "name": "Done"},
+                    },
+                    "issuetype": {"name": "Story"},
+                },
+            },
+            {
+                "key": "ADR-846",
+                "fields": {
+                    "summary": "Add private prompts",
+                    "status": {
+                        "name": "In Progress",
+                        "statusCategory": {"key": "indeterminate", "name": "In Progress"},
+                    },
+                    "issuetype": {"name": "Story"},
+                },
+            },
+        ]
+    }
+
+    async def _run() -> None:
+        client, requests = _mock_client(
+            [
+                ("/issue/ADR-856", epic_payload),
+                ("/search/jql", search_payload),
+            ]
+        )
+        async with client:
+            with patch("backend.jira_client.get_jira_credentials", return_value=("u@example.com", "tok")):
+                detail = await fetch_jira_detail("ADR-856", _cfg(), client)
+
+        assert len(requests) == 2
+        assert requests[1].url.path.endswith("/search/jql")
+        assert requests[1].url.params["jql"] == 'parent = "ADR-856" ORDER BY created ASC'
+        assert [s["key"] for s in detail["sub_items"]] == ["ADR-845", "ADR-846"]
+        assert detail["sub_items"][1] == {
+            "key": "ADR-846",
+            "summary": "Add private prompts",
+            "status": "In Progress",
+            "status_category": "indeterminate",
+            "issue_type": "Story",
+            "url": "https://rfsmart-products.atlassian.net/browse/ADR-846",
+        }
+
+    asyncio.run(_run())

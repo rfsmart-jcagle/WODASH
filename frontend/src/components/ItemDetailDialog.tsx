@@ -18,6 +18,7 @@ import remarkGfm from "remark-gfm";
 import { fetchItemDetail } from "../api";
 import {
   statusBadgeTone,
+  subItemStatusTone,
   type ItemDetailResponse,
   type JiraDetail,
   type Lane,
@@ -924,7 +925,9 @@ export function ItemDetailDialog({
   if (!itemId) return null;
 
   const item = data?.item;
+  const jiraDetail = data?.detail.kind === "jira" ? data.detail : null;
   const prDetail = data?.detail.kind === "pr" ? data.detail : null;
+  const subItems = jiraDetail?.sub_items ?? [];
   const linkedJira = data?.linked_items.find((li) => li.source === "jira");
   const linkedPrs =
     data?.linked_items.filter(
@@ -1167,6 +1170,39 @@ export function ItemDetailDialog({
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Jira sub-items (subtasks and Epic children) directly underneath Linked PRs */}
+        {subItems.length > 0 && (
+          <div className="sub-items-bar">
+            <div className="sub-items-header">
+              <span className="related-label">Sub-items ({subItems.length})</span>
+            </div>
+            <div className="sub-items-list">
+              {subItems.map((sub) => (
+                <div key={sub.key} className="sub-item-row">
+                  <a
+                    className="sub-item-key mono detail-link inline-ext-link"
+                    href={sub.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-tooltip-id="wodash-tooltip"
+                    data-tooltip-content={`Open ${sub.key} in Jira`}
+                  >
+                    <PlatformBrandIcon source="jira" url={sub.url} size={13} className="icon-jira" />
+                    {sub.key}
+                    <IconExternalLink size={11} />
+                  </a>
+                  <span className="sub-item-summary">{sub.summary}</span>
+                  <span
+                    className={`status-badge sub-item-status ${subItemStatusTone(sub.status, sub.status_category)}`}
+                  >
+                    {sub.status}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

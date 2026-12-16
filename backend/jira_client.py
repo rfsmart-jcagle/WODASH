@@ -93,6 +93,23 @@ async def fetch_jira_issues(
     return parse_jira_response(response.json(), cfg)
 
 
+def _parse_sub_item(raw: dict[str, Any], cfg: JiraConfig) -> dict[str, Any] | None:
+    sub_key = raw.get("key")
+    if not sub_key:
+        return None
+    fields = raw.get("fields") or {}
+    status_obj = fields.get("status") or {}
+    status_cat = status_obj.get("statusCategory") or {}
+    return {
+        "key": sub_key,
+        "summary": fields.get("summary") or sub_key,
+        "status": status_obj.get("name") or "Unknown",
+        "status_category": status_cat.get("key"),
+        "issue_type": (fields.get("issuetype") or {}).get("name") or "Sub-task",
+        "url": f"{cfg.site}/browse/{sub_key}",
+    }
+
+
 async def fetch_jira_detail(
     key: str,
     cfg: JiraConfig,
@@ -102,7 +119,7 @@ async def fetch_jira_detail(
     url = f"https://api.atlassian.com/ex/jira/{cfg.cloud_id}/rest/api/2/issue/{key}"
     fields = (
         f"summary,status,issuetype,priority,assignee,reporter,labels,description,"
-        f"comment,parent,created,updated,{cfg.story_points_field},{cfg.sprint_field}"
+        f"comment,parent,subtasks,created,updated,{cfg.story_points_field},{cfg.sprint_field}"
     )
     response = await client.get(
         url,
@@ -113,6 +130,8 @@ async def fetch_jira_detail(
     response.raise_for_status()
     raw = response.json()
     f = raw.get("fields") or {}
+    resolved_key = raw.get("key") or key
+    issue_type = (f.get("issuetype") or {}).get("name") or "Task"
 
     sprints = f.get(cfg.sprint_field) or []
     active_sprint = next(
@@ -136,12 +155,41 @@ async def fetch_jira_detail(
     ]
     comments.reverse()
 
+    sub_items: list[dict[str, Any]] = []
+    seen_sub_keys: set[str] = set()
+    for raw_sub in f.get("subtasks") or []:
+        parsed = _parse_sub_item(raw_sub, cfg)
+        if parsed and parsed["key"] not in seen_sub_keys:
+            seen_sub_keys.add(parsed["key"])
+            sub_items.append(parsed)
+
+    # Jira Cloud does not include Epic child issues in fields.subtasks;
+    # fetch them via JQL parent = "<EPIC_KEY>" and merge/deduplicate by key.
+    if issue_type.strip().lower() == "epic":
+        search_url = f"https://api.atlassian.com/ex/jira/{cfg.cloud_id}/rest/api/2/search/jql"
+        children_resp = await client.get(
+            search_url,
+            params={
+                "jql": f'parent = "{resolved_key}" ORDER BY created ASC',
+                "maxResults": 100,
+                "fields": "summary,status,issuetype",
+            },
+            headers=_auth_headers(),
+            timeout=20.0,
+        )
+        children_resp.raise_for_status()
+        for raw_child in children_resp.json().get("issues") or []:
+            parsed = _parse_sub_item(raw_child, cfg)
+            if parsed and parsed["key"] not in seen_sub_keys:
+                seen_sub_keys.add(parsed["key"])
+                sub_items.append(parsed)
+
     return {
         "kind": "jira",
-        "key": raw.get("key") or key,
+        "key": resolved_key,
         "summary": f.get("summary") or key,
         "status": (f.get("status") or {}).get("name") or "Unknown",
-        "issue_type": (f.get("issuetype") or {}).get("name") or "Task",
+        "issue_type": issue_type,
         "priority": (f.get("priority") or {}).get("name"),
         "story_points": f.get(cfg.story_points_field),
         "assignee": (f.get("assignee") or {}).get("displayName"),
@@ -157,6 +205,7 @@ async def fetch_jira_detail(
             if parent.get("key")
             else None
         ),
+        "sub_items": sub_items,
         "description": f.get("description") or "",
         "comments": comments,
         "created_at": f.get("created"),
