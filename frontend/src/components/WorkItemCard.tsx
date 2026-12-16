@@ -9,6 +9,7 @@ import {
   IconMessageCircle,
   IconPencil,
   IconRobot,
+  IconSubtask,
   IconX,
 } from "@tabler/icons-react";
 import { statusBadgeTone, type Lane, type WorkItem } from "../types";
@@ -51,6 +52,7 @@ export function WorkItemCard({
   const points = item.metadata.story_points as number | null | undefined;
   const issueType = item.metadata.issue_type as string | undefined;
   const inActiveSprint = item.metadata.in_active_sprint as boolean | undefined;
+  const subItemCount = Number(item.metadata?.sub_item_count) || 0;
 
   const checksState = String(item.metadata.checks_state || "").toUpperCase();
   const mergeable = String(item.metadata.mergeable || "").toUpperCase();
@@ -169,6 +171,12 @@ export function WorkItemCard({
                 </span>
               )}
               {inActiveSprint && <span className="meta-tag sprint-tag">Current sprint</span>}
+              {subItemCount > 0 && (
+                <span className="meta-tag sub-items-tag">
+                  <IconSubtask size={11} stroke={2} />
+                  {subItemCount} {subItemCount === 1 ? "sub-item" : "sub-items"}
+                </span>
+              )}
             </>
           )}
 

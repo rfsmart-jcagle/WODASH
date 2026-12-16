@@ -71,6 +71,21 @@ def test_classify_jira_issue_lanes(status: str, expected_lane: Lane) -> None:
     assert item.lane == expected_lane
     assert item.native_status == status
     assert item.jira_key == "ADR-801"
+    assert item.metadata["sub_item_count"] == 0
+
+
+def test_classify_jira_issue_preserves_sub_item_count() -> None:
+    issue = RawJiraIssue(
+        key="ADR-856",
+        summary="Epic with children",
+        status="In Progress",
+        issue_type="Epic",
+        sub_item_count=5,
+        url="https://rfsmart-products.atlassian.net/browse/ADR-856",
+    )
+    item = classify_jira_issue(issue)
+    assert item is not None
+    assert item.metadata["sub_item_count"] == 5
 
 
 @pytest.mark.parametrize("status", ["Released", "Closed", "released", "CLOSED"])

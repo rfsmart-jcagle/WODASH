@@ -40,6 +40,7 @@ def compute_item_fingerprint(item: WorkItem) -> str:
             "story_points": meta.get("story_points"),
             "issue_type": meta.get("issue_type"),
             "in_active_sprint": meta.get("in_active_sprint"),
+            "sub_item_count": meta.get("sub_item_count"),
         }
     elif item.source in {Source.MY_PRS, Source.PRS_TO_REVIEW}:
         payload = {

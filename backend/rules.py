@@ -132,6 +132,7 @@ class RawJiraIssue:
     issue_type: str = "Task"
     story_points: float | None = None
     in_active_sprint: bool = False
+    sub_item_count: int = 0
     updated_at: datetime | None = None
 
 
@@ -160,6 +161,7 @@ def classify_jira_issue(issue: RawJiraIssue) -> WorkItem | None:
             "issue_type": issue.issue_type,
             "story_points": issue.story_points,
             "in_active_sprint": issue.in_active_sprint,
+            "sub_item_count": issue.sub_item_count,
         },
     )
 

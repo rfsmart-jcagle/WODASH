@@ -43,7 +43,11 @@ def build_active_jql(project: str) -> str:
     )
 
 
-def parse_jira_response(data: dict[str, Any], cfg: JiraConfig) -> list[RawJiraIssue]:
+def parse_jira_response(
+    data: dict[str, Any],
+    cfg: JiraConfig,
+    epic_child_keys: dict[str, set[str]] | None = None,
+) -> list[RawJiraIssue]:
     issues: list[RawJiraIssue] = []
     for raw in data.get("issues") or []:
         key = raw.get("key")
@@ -57,6 +61,13 @@ def parse_jira_response(data: dict[str, Any], cfg: JiraConfig) -> list[RawJiraIs
         in_active_sprint = any(
             isinstance(s, dict) and s.get("state") == "active" for s in sprints
         )
+        sub_keys = {
+            sub.get("key")
+            for sub in (fields.get("subtasks") or [])
+            if isinstance(sub, dict) and sub.get("key")
+        }
+        if epic_child_keys and key in epic_child_keys:
+            sub_keys |= epic_child_keys[key]
         issues.append(
             RawJiraIssue(
                 key=key,
@@ -67,10 +78,55 @@ def parse_jira_response(data: dict[str, Any], cfg: JiraConfig) -> list[RawJiraIs
                 issue_type=issue_type,
                 story_points=float(story_points) if story_points is not None else None,
                 in_active_sprint=in_active_sprint,
+                sub_item_count=len(sub_keys),
                 updated_at=_parse_jira_dt(fields.get("updated")),
             )
         )
     return issues
+
+
+async def _fetch_epic_child_keys(
+    epic_keys: list[str],
+    cfg: JiraConfig,
+    client: httpx.AsyncClient,
+) -> dict[str, set[str]]:
+    """Fetch child issue keys for all Epics in a single batched JQL search (paginated)."""
+    child_keys: dict[str, set[str]] = {k: set() for k in epic_keys}
+    if not epic_keys:
+        return child_keys
+
+    url = f"https://api.atlassian.com/ex/jira/{cfg.cloud_id}/rest/api/2/search/jql"
+    quoted = ", ".join(f'"{k}"' for k in epic_keys)
+    jql = f"parent in ({quoted})"
+    next_page_token: str | None = None
+
+    while True:
+        params: dict[str, Any] = {
+            "jql": jql,
+            "maxResults": 100,
+            "fields": "parent",
+        }
+        if next_page_token:
+            params["nextPageToken"] = next_page_token
+        resp = await client.get(
+            url,
+            params=params,
+            headers=_auth_headers(),
+            timeout=20.0,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        for raw_child in payload.get("issues") or []:
+            child_key = raw_child.get("key")
+            parent_key = ((raw_child.get("fields") or {}).get("parent") or {}).get("key")
+            if child_key and parent_key in child_keys:
+                child_keys[parent_key].add(child_key)
+
+        next_page_token = payload.get("nextPageToken")
+        if not next_page_token or payload.get("isLast", True):
+            break
+
+    return child_keys
 
 
 async def fetch_jira_issues(
@@ -78,7 +134,7 @@ async def fetch_jira_issues(
     client: httpx.AsyncClient,
 ) -> list[RawJiraIssue]:
     url = f"https://api.atlassian.com/ex/jira/{cfg.cloud_id}/rest/api/2/search/jql"
-    fields = f"summary,description,status,issuetype,updated,{cfg.story_points_field},{cfg.sprint_field}"
+    fields = f"summary,description,status,issuetype,updated,subtasks,{cfg.story_points_field},{cfg.sprint_field}"
     response = await client.get(
         url,
         params={
@@ -90,7 +146,21 @@ async def fetch_jira_issues(
         timeout=20.0,
     )
     response.raise_for_status()
-    return parse_jira_response(response.json(), cfg)
+    data = response.json()
+
+    epic_keys = [
+        raw["key"]
+        for raw in (data.get("issues") or [])
+        if raw.get("key")
+        and str(((raw.get("fields") or {}).get("issuetype") or {}).get("name") or "")
+        .strip()
+        .lower()
+        == "epic"
+    ]
+    epic_child_keys = (
+        await _fetch_epic_child_keys(epic_keys, cfg, client) if epic_keys else None
+    )
+    return parse_jira_response(data, cfg, epic_child_keys=epic_child_keys)
 
 
 def _parse_sub_item(raw: dict[str, Any], cfg: JiraConfig) -> dict[str, Any] | None:

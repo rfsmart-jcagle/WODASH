@@ -69,6 +69,7 @@ export default function App() {
   );
   const [sourceFilter, setSourceFilter] = useState<ColumnFilter>("all");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [selectedFallbackItem, setSelectedFallbackItem] = useState<WorkItem | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<WorkItem | null>(null);
@@ -111,6 +112,21 @@ export default function App() {
     () => snapshot.items.filter(isFocusItem).length,
     [snapshot.items]
   );
+
+  const selectedItem = useMemo(() => {
+    if (!selectedItemId) return null;
+    return snapshot.items.find((item) => item.id === selectedItemId) ?? selectedFallbackItem;
+  }, [selectedItemId, snapshot.items, selectedFallbackItem]);
+
+  const handleSelectItem = useCallback((id: string, fallbackItem?: WorkItem) => {
+    setSelectedItemId(id);
+    setSelectedFallbackItem(fallbackItem ?? null);
+  }, []);
+
+  const handleCloseDetail = useCallback(() => {
+    setSelectedItemId(null);
+    setSelectedFallbackItem(null);
+  }, []);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -291,7 +307,7 @@ export default function App() {
             showDone={showDone}
             sourceFilter={sourceFilter}
             onChangeSourceFilter={setSourceFilter}
-            onSelectItem={setSelectedItemId}
+            onSelectItem={handleSelectItem}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}
             onEditTodo={(item) => {
@@ -306,7 +322,7 @@ export default function App() {
             items={snapshot.items}
             showNotStarted={showNotStarted}
             showDone={showDone}
-            onSelectItem={setSelectedItemId}
+            onSelectItem={handleSelectItem}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}
             onEditTodo={(item) => {
@@ -319,7 +335,7 @@ export default function App() {
         {view === "focus" && (
           <FocusView
             items={snapshot.items}
-            onSelectItem={setSelectedItemId}
+            onSelectItem={handleSelectItem}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}
             onEditTodo={(item) => {
@@ -336,14 +352,15 @@ export default function App() {
         onClose={() => setSearchOpen(false)}
         onSelectItem={(id) => {
           setSearchOpen(false);
-          setSelectedItemId(id);
+          handleSelectItem(id);
         }}
       />
 
       <ItemDetailDialog
         itemId={selectedItemId}
-        onClose={() => setSelectedItemId(null)}
-        onNavigateItem={setSelectedItemId}
+        initialItem={selectedItem}
+        onClose={handleCloseDetail}
+        onNavigateItem={handleSelectItem}
         onMoveTodo={handleMoveTodo}
         onArchiveTodo={handleArchiveTodo}
         onEditTodo={(item) => {

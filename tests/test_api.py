@@ -332,3 +332,52 @@ def test_pwa_static_assets_served_with_correct_media_types(tmp_path: Path) -> No
             spa = client.get("/some/client/route")
             assert spa.status_code == 200
             assert "WODASH" in spa.text
+
+
+def test_jira_detail_fallback_for_sub_item_not_in_snapshot(tmp_path: Path) -> None:
+    fake_sub_detail = {
+        "kind": "jira",
+        "key": "ADR-1088",
+        "summary": "Deploy SCP change to ADRIA-Data",
+        "status": "Closed",
+        "issue_type": "Sub-task",
+        "priority": "Medium",
+        "story_points": None,
+        "assignee": "Teammate",
+        "reporter": "JC",
+        "labels": [],
+        "sprint": None,
+        "parent": {
+            "key": "ADR-960",
+            "summary": "Add SCP support cases",
+            "url": "https://rfsmart-products.atlassian.net/browse/ADR-960",
+        },
+        "sub_items": [],
+        "description": "Subtask description",
+        "comments": [],
+        "created_at": "2026-12-01T10:00:00+0000",
+        "updated_at": "2026-12-08T12:00:00+0000",
+        "url": "https://rfsmart-products.atlassian.net/browse/ADR-1088",
+    }
+
+    mock_fetch = AsyncMock(return_value=fake_sub_detail)
+    with (
+        patch("backend.app.fetch_jira_detail", new=mock_fetch),
+        _make_client(tmp_path) as client,
+    ):
+        resp = client.get("/api/items/jira:ADR-1088/detail")
+        assert resp.status_code == 200
+        payload = resp.json()
+        assert payload["item"]["id"] == "jira:ADR-1088"
+        assert payload["item"]["key"] == "ADR-1088"
+        assert payload["item"]["title"] == "Deploy SCP change to ADRIA-Data"
+        assert payload["item"]["native_status"] == "Closed"
+        assert payload["item"]["lane"] == "done"
+        assert payload["item"]["metadata"]["issue_type"] == "Sub-task"
+        assert payload["item"]["metadata"]["sub_item_count"] == 0
+        assert payload["detail"]["description"] == "Subtask description"
+        assert mock_fetch.await_count == 1
+
+        # Non-Jira unknown items and invalid Jira keys still 404
+        assert client.get("/api/items/my_pr:unknown/detail").status_code == 404
+        assert client.get("/api/items/jira:not-a-key/detail").status_code == 404

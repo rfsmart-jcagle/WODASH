@@ -520,6 +520,11 @@ a.card-title:hover {
   color: #7ee787;
 }
 
+.sub-items-tag {
+  color: #9ecbff;
+  background: var(--accent-soft);
+}
+
 .warn-tag {
   color: #e3b341;
   background: var(--amber-soft);
@@ -1383,6 +1388,24 @@ button.link-chip:hover {
   background: var(--surface-2);
   font-size: 12.5px;
   min-width: 0;
+}
+
+.sub-item-row-clickable {
+  width: 100%;
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.sub-item-row-clickable:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sub-item-row-clickable:hover .sub-item-key {
+  text-decoration: underline;
 }
 
 .sub-item-key {

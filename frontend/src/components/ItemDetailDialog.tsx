@@ -21,6 +21,7 @@ import {
   subItemStatusTone,
   type ItemDetailResponse,
   type JiraDetail,
+  type JiraSubItem,
   type Lane,
   type PrActivityItem,
   type PrCommitSummary,
@@ -33,13 +34,53 @@ import { ItemIcon, PlatformBrandIcon } from "./ItemIcon";
 
 interface ItemDetailDialogProps {
   itemId: string | null;
+  initialItem?: WorkItem | null;
   onClose: () => void;
-  onNavigateItem: (id: string) => void;
+  onNavigateItem: (id: string, fallbackItem?: WorkItem) => void;
   onMoveTodo: (id: string, lane: Lane) => Promise<void> | void;
   onArchiveTodo: (id: string) => Promise<void> | void;
   onEditTodo: (item: WorkItem) => void;
   onToggleUrgent: (id: string, urgent: boolean) => Promise<void> | void;
   onToggleIcebox: (id: string, icebox: boolean) => Promise<void> | void;
+}
+
+function buildSubItemWorkItem(sub: JiraSubItem): WorkItem {
+  const statusLow = sub.status.toLowerCase();
+  const catLow = (sub.status_category || "").toLowerCase();
+  let lane: Lane = "not_started";
+  if (
+    catLow === "done" ||
+    statusLow.includes("done") ||
+    statusLow.includes("closed") ||
+    statusLow.includes("released") ||
+    statusLow.includes("qa complete")
+  ) {
+    lane = "done";
+  } else if (statusLow.includes("on hold") || statusLow.includes("qa in progress")) {
+    lane = "waiting";
+  } else if (catLow === "indeterminate" || statusLow.includes("in progress")) {
+    lane = "in_progress";
+  }
+  return {
+    id: `jira:${sub.key}`,
+    source: "jira",
+    lane,
+    title: sub.summary,
+    url: sub.url,
+    native_status: sub.status,
+    next_action: null,
+    subtitle: sub.key,
+    key: sub.key,
+    jira_key: sub.key.toUpperCase(),
+    linked_ids: [],
+    urgent: false,
+    icebox: false,
+    updated_at: null,
+    metadata: {
+      key: sub.key,
+      issue_type: sub.issue_type,
+    },
+  };
 }
 
 function formatDate(iso: string | null): string {
@@ -880,6 +921,7 @@ function TodoDetailBody({
 
 export function ItemDetailDialog({
   itemId,
+  initialItem = null,
   onClose,
   onNavigateItem,
   onMoveTodo,
@@ -908,10 +950,29 @@ export function ItemDetailDialog({
   useEffect(() => {
     if (!itemId) {
       setData(null);
+      setError(null);
       return;
     }
-    load(itemId, false);
-  }, [itemId, load]);
+    let cancelled = false;
+    setData(null);
+    setLoading(true);
+    setError(null);
+    fetchItemDetail(itemId, false)
+      .then((res) => {
+        if (!cancelled) setData(res);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to load details");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [itemId]);
 
   useEffect(() => {
     if (!itemId) return;
@@ -924,13 +985,14 @@ export function ItemDetailDialog({
 
   if (!itemId) return null;
 
-  const item = data?.item;
-  const jiraDetail = data?.detail.kind === "jira" ? data.detail : null;
-  const prDetail = data?.detail.kind === "pr" ? data.detail : null;
+  const activeData = data && data.item.id === itemId ? data : null;
+  const item = activeData?.item ?? (initialItem?.id === itemId ? initialItem : undefined);
+  const jiraDetail = activeData?.detail.kind === "jira" ? activeData.detail : null;
+  const prDetail = activeData?.detail.kind === "pr" ? activeData.detail : null;
   const subItems = jiraDetail?.sub_items ?? [];
-  const linkedJira = data?.linked_items.find((li) => li.source === "jira");
+  const linkedJira = activeData?.linked_items.find((li) => li.source === "jira");
   const linkedPrs =
-    data?.linked_items.filter(
+    activeData?.linked_items.filter(
       (li) => li.source === "my_prs" || li.source === "prs_to_review"
     ) || [];
 
@@ -962,7 +1024,7 @@ export function ItemDetailDialog({
               {item && (
                 <div className="detail-eyebrow">
                   <span className="detail-eyebrow-label">
-                    {itemEyebrowLabel(item, data?.detail)}
+                    {itemEyebrowLabel(item, activeData?.detail)}
                   </span>
                 </div>
               )}
@@ -1077,7 +1139,7 @@ export function ItemDetailDialog({
         )}
 
         {/* Plain-text at-a-glance facts row */}
-        {data && <AtAGlanceRow data={data} />}
+        {activeData && <AtAGlanceRow data={activeData} />}
 
         {/* Specific Jira: and PR(s): links bar */}
         {(hasJiraLinks || hasPrLinks) && (
@@ -1181,47 +1243,48 @@ export function ItemDetailDialog({
             </div>
             <div className="sub-items-list">
               {subItems.map((sub) => (
-                <div key={sub.key} className="sub-item-row">
-                  <a
-                    className="sub-item-key mono detail-link inline-ext-link"
-                    href={sub.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-tooltip-id="wodash-tooltip"
-                    data-tooltip-content={`Open ${sub.key} in Jira`}
-                  >
+                <button
+                  key={sub.key}
+                  type="button"
+                  className="sub-item-row sub-item-row-clickable"
+                  onClick={() => onNavigateItem(`jira:${sub.key}`, buildSubItemWorkItem(sub))}
+                  data-tooltip-id="wodash-tooltip"
+                  data-tooltip-content={`View ${sub.key} in WODASH`}
+                >
+                  <span className="sub-item-key mono detail-link inline-ext-link">
                     <PlatformBrandIcon source="jira" url={sub.url} size={13} className="icon-jira" />
                     {sub.key}
-                    <IconExternalLink size={11} />
-                  </a>
+                  </span>
                   <span className="sub-item-summary">{sub.summary}</span>
                   <span
                     className={`status-badge sub-item-status ${subItemStatusTone(sub.status, sub.status_category)}`}
                   >
                     {sub.status}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
         )}
 
         <div className="detail-body">
-          {loading && !data && <p className="detail-muted">Loading live details…</p>}
+          {loading && !activeData && <p className="detail-muted">Loading live details…</p>}
           {error && (
             <div className="detail-error">
               <IconAlertTriangle size={16} />
               <span>{error}</span>
             </div>
           )}
-          {data && data.detail.kind === "jira" && <JiraDetailBody detail={data.detail} />}
-          {data && data.detail.kind === "pr" && (
-            <PrDetailBody item={data.item} detail={data.detail} />
+          {activeData && activeData.detail.kind === "jira" && (
+            <JiraDetailBody detail={activeData.detail} />
           )}
-          {data && data.detail.kind === "todo" && (
+          {activeData && activeData.detail.kind === "pr" && (
+            <PrDetailBody item={activeData.item} detail={activeData.detail} />
+          )}
+          {activeData && activeData.detail.kind === "todo" && (
             <TodoDetailBody
-              item={data.item}
-              detail={data.detail}
+              item={activeData.item}
+              detail={activeData.detail}
               onMoveTodo={(id, lane) => {
                 Promise.resolve(onMoveTodo(id, lane)).finally(() => {
                   load(id, false);

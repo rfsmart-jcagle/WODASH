@@ -9,7 +9,7 @@ from unittest.mock import patch
 import httpx
 
 from backend.config import JiraConfig
-from backend.jira_client import fetch_jira_detail
+from backend.jira_client import fetch_jira_detail, fetch_jira_issues
 
 
 def _cfg() -> JiraConfig:
@@ -177,5 +177,129 @@ def test_fetch_jira_detail_epic_fetches_parent_children_and_deduplicates() -> No
             "issue_type": "Story",
             "url": "https://rfsmart-products.atlassian.net/browse/ADR-846",
         }
+
+    asyncio.run(_run())
+
+
+def test_fetch_jira_issues_counts_subtasks_without_epic_batch_when_no_epics() -> None:
+    search_payload = {
+        "issues": [
+            {
+                "key": "ADR-960",
+                "fields": {
+                    "summary": "Task with subtasks",
+                    "status": {"name": "In Progress"},
+                    "issuetype": {"name": "Task"},
+                    "subtasks": [{"key": "ADR-1088"}, {"key": "ADR-1089"}],
+                },
+            },
+            {
+                "key": "ADR-961",
+                "fields": {
+                    "summary": "Task without subtasks",
+                    "status": {"name": "Backlog"},
+                    "issuetype": {"name": "Story"},
+                },
+            },
+        ]
+    }
+
+    async def _run() -> None:
+        client, requests = _mock_client([("/search/jql", search_payload)])
+        async with client:
+            with patch("backend.jira_client.get_jira_credentials", return_value=("u@example.com", "tok")):
+                issues = await fetch_jira_issues(_cfg(), client)
+
+        assert len(requests) == 1
+        assert "subtasks" in requests[0].url.params["fields"]
+        by_key = {issue.key: issue for issue in issues}
+        assert by_key["ADR-960"].sub_item_count == 2
+        assert by_key["ADR-961"].sub_item_count == 0
+
+    asyncio.run(_run())
+
+
+def test_fetch_jira_issues_batches_epic_children_with_pagination_and_dedup() -> None:
+    requests: list[httpx.Request] = []
+    call_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        requests.append(request)
+        call_count += 1
+        if call_count == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "issues": [
+                        {
+                            "key": "ADR-960",
+                            "fields": {
+                                "summary": "Regular task",
+                                "status": {"name": "In Progress"},
+                                "issuetype": {"name": "Task"},
+                                "subtasks": [{"key": "ADR-1088"}],
+                            },
+                        },
+                        {
+                            "key": "ADR-856",
+                            "fields": {
+                                "summary": "Epic One",
+                                "status": {"name": "In Progress"},
+                                "issuetype": {"name": "Epic"},
+                                "subtasks": [{"key": "ADR-845"}],
+                            },
+                        },
+                        {
+                            "key": "ADR-857",
+                            "fields": {
+                                "summary": "Epic Two",
+                                "status": {"name": "Selected for Development"},
+                                "issuetype": {"name": "Epic"},
+                                "subtasks": [],
+                            },
+                        },
+                    ]
+                },
+            )
+        if call_count == 2:
+            return httpx.Response(
+                200,
+                json={
+                    "issues": [
+                        {"key": "ADR-845", "fields": {"parent": {"key": "ADR-856"}}},
+                        {"key": "ADR-846", "fields": {"parent": {"key": "ADR-856"}}},
+                    ],
+                    "nextPageToken": "page-2-token",
+                    "isLast": False,
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "issues": [
+                    {"key": "ADR-847", "fields": {"parent": {"key": "ADR-856"}}},
+                    {"key": "ADR-860", "fields": {"parent": {"key": "ADR-857"}}},
+                ],
+                "isLast": True,
+            },
+        )
+
+    async def _run() -> None:
+        transport = httpx.MockTransport(handler)
+        async with httpx.AsyncClient(transport=transport) as client:
+            with patch("backend.jira_client.get_jira_credentials", return_value=("u@example.com", "tok")):
+                issues = await fetch_jira_issues(_cfg(), client)
+
+        assert len(requests) == 3
+        assert requests[1].url.params["jql"] == 'parent in ("ADR-856", "ADR-857")'
+        assert requests[1].url.params["fields"] == "parent"
+        assert requests[2].url.params["nextPageToken"] == "page-2-token"
+
+        by_key = {issue.key: issue for issue in issues}
+        assert by_key["ADR-960"].sub_item_count == 1
+        # ADR-845 overlapped with subtasks and must not be double-counted
+        assert by_key["ADR-856"].sub_item_count == 3
+        assert by_key["ADR-857"].sub_item_count == 1
 
     asyncio.run(_run())

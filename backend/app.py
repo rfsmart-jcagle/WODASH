@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+import re
 from typing import Any
 
 import httpx
@@ -15,10 +16,11 @@ from fastapi.staticfiles import StaticFiles
 from backend.config import ROOT_DIR, AppConfig, load_config
 from backend.detail_cache import DetailCache
 from backend.github_client import fetch_pr_detail
-from backend.jira_client import fetch_jira_detail
+from backend.jira_client import _parse_jira_dt, fetch_jira_detail
 from backend.models import (
     DashboardSnapshot,
     IceboxUpdate,
+    Lane,
     ManualTodo,
     ManualTodoCreate,
     ManualTodoUpdate,
@@ -26,11 +28,17 @@ from backend.models import (
     UrgentUpdate,
     WorkItem,
 )
-from backend.rules import is_focus_item
+from backend.rules import (
+    JIRA_STATUS_TO_LANE,
+    JIRA_STATUS_TO_NEXT_ACTION,
+    is_focus_item,
+    normalize_description,
+)
 from backend.store import Store
 from backend.sync import SyncEngine
 
 FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
+JIRA_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]+-\d+$")
 
 
 def create_app(
@@ -119,8 +127,81 @@ def create_app(
         snapshot = engine.get_snapshot()
         by_id = {item.id: item for item in snapshot.items}
         item = by_id.get(item_id)
+
         if item is None:
-            raise HTTPException(status_code=404, detail="Work item not found")
+            if not item_id.startswith("jira:"):
+                raise HTTPException(status_code=404, detail="Work item not found")
+            jira_key = item_id.removeprefix("jira:").strip().upper()
+            if not JIRA_KEY_RE.fullmatch(jira_key):
+                raise HTTPException(status_code=404, detail="Work item not found")
+
+            placeholder = WorkItem(
+                id=f"jira:{jira_key}",
+                source=Source.JIRA,
+                lane=Lane.NOT_STARTED,
+                title=jira_key,
+                url=f"{cfg.jira.site}/browse/{jira_key}",
+                native_status="Unknown",
+                key=jira_key,
+                jira_key=jira_key,
+            )
+            try:
+                detail = await detail_cache.get_or_fetch(
+                    placeholder, _fetch_live_detail, fresh=fresh
+                )
+            except HTTPException:
+                raise
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 404:
+                    raise HTTPException(status_code=404, detail="Work item not found") from exc
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
+            except Exception as exc:
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+            resolved_key = str(detail.get("key") or jira_key).upper()
+            resolved_id = f"jira:{resolved_key}"
+            status = str(detail.get("status") or "Unknown")
+            status_low = status.strip().lower()
+            lane = JIRA_STATUS_TO_LANE.get(
+                status_low,
+                Lane.DONE
+                if status_low in {"released", "closed", "done", "resolved"}
+                else Lane.NOT_STARTED,
+            )
+            sub_items = detail.get("sub_items") or []
+            linked_items = [
+                other.model_dump(mode="json")
+                for other in snapshot.items
+                if other.jira_key == resolved_key and other.id != resolved_id
+            ]
+            synthesized = WorkItem(
+                id=resolved_id,
+                source=Source.JIRA,
+                lane=lane,
+                title=str(detail.get("summary") or resolved_key),
+                url=str(detail.get("url") or f"{cfg.jira.site}/browse/{resolved_key}"),
+                native_status=status,
+                next_action=JIRA_STATUS_TO_NEXT_ACTION.get(status_low),
+                subtitle=resolved_key,
+                description=normalize_description(detail.get("description")),
+                key=resolved_key,
+                jira_key=resolved_key,
+                linked_ids=[li["id"] for li in linked_items],
+                urgent=resolved_id in store.list_urgent_ids(),
+                icebox=resolved_id in store.list_icebox_ids(),
+                updated_at=_parse_jira_dt(detail.get("updated_at")),
+                metadata={
+                    "issue_type": detail.get("issue_type") or "Task",
+                    "story_points": detail.get("story_points"),
+                    "in_active_sprint": False,
+                    "sub_item_count": len(sub_items),
+                },
+            )
+            return {
+                "item": synthesized.model_dump(mode="json"),
+                "linked_items": linked_items,
+                "detail": detail,
+            }
 
         linked_items = [
             by_id[lid].model_dump(mode="json") for lid in item.linked_ids if lid in by_id
