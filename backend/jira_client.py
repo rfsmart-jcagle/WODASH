@@ -257,8 +257,12 @@ async def fetch_jira_detail(
     if not active_sprint and sprints and isinstance(sprints[-1], dict):
         active_sprint = sprints[-1].get("name")
 
-    parent = f.get("parent") or {}
-    parent_fields = parent.get("fields") or {}
+    raw_parent = f.get("parent")
+    parent = (
+        _parse_sub_item(raw_parent, cfg, default_issue_type="Task")
+        if isinstance(raw_parent, dict)
+        else None
+    )
 
     raw_comments = (f.get("comment") or {}).get("comments") or []
     comments = [
@@ -314,15 +318,7 @@ async def fetch_jira_detail(
         "reporter": (f.get("reporter") or {}).get("displayName"),
         "labels": f.get("labels") or [],
         "sprint": active_sprint,
-        "parent": (
-            {
-                "key": parent.get("key"),
-                "summary": parent_fields.get("summary"),
-                "url": f"{cfg.site}/browse/{parent.get('key')}" if parent.get("key") else None,
-            }
-            if parent.get("key")
-            else None
-        ),
+        "parent": parent,
         "sub_items": sub_items,
         "blocked_by": blocked_by,
         "blocks": blocks,

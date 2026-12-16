@@ -1291,13 +1291,47 @@ button.link-chip:hover {
 .detail-eyebrow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .detail-eyebrow-label {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-muted);
+}
+
+.detail-eyebrow-sep {
+  font-size: 12px;
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.detail-eyebrow-parent-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.detail-parent-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.detail-parent-link:hover {
+  background: var(--accent-soft);
+  border-color: rgba(88, 166, 255, 0.35);
 }
 
 .detail-header-actions {
@@ -1404,8 +1438,9 @@ button.link-chip:hover {
   background: var(--accent-soft);
 }
 
+.sub-item-key:hover,
 .sub-item-row-clickable:hover .sub-item-key {
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 .sub-item-key {

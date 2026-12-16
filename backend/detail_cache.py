@@ -116,10 +116,13 @@ class DetailCache:
         if entry is None:
             return None
 
+        parent_val = entry.detail.get("parent")
         if entry.detail.get("kind") == "jira" and (
             "sub_items" not in entry.detail
             or "blocked_by" not in entry.detail
             or "blocks" not in entry.detail
+            or "parent" not in entry.detail
+            or (isinstance(parent_val, dict) and "issue_type" not in parent_val)
         ):
             self._entries.pop(item.id, None)
             return None

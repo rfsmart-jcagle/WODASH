@@ -228,14 +228,59 @@ def test_jira_cache_entry_without_sub_items_or_blocking_links_is_treated_as_miss
     )
     assert cache.get(item) is None
 
-    # Updated Jira detail payload with all required fields is served from cache
+    # Payload missing "parent" should also be treated as a cache miss
+    cache.set(
+        item,
+        {
+            "kind": "jira",
+            "key": "ADR-200",
+            "summary": "Missing parent",
+            "sub_items": [],
+            "blocked_by": [],
+            "blocks": [],
+        },
+    )
+    assert cache.get(item) is None
+
+    # Legacy "parent" dict missing "issue_type" should also be treated as a cache miss
+    cache.set(
+        item,
+        {
+            "kind": "jira",
+            "key": "ADR-200",
+            "summary": "Legacy parent",
+            "parent": {"key": "ADR-100", "summary": "Old parent", "url": "https://example.com/browse/ADR-100"},
+            "sub_items": [],
+            "blocked_by": [],
+            "blocks": [],
+        },
+    )
+    assert cache.get(item) is None
+
+    # Updated Jira detail payload with "parent": None is served from cache
     new_detail = {
         "kind": "jira",
         "key": "ADR-200",
         "summary": "New schema",
+        "parent": None,
         "sub_items": [],
         "blocked_by": [],
         "blocks": [],
     }
     cache.set(item, new_detail)
     assert cache.get(item) == new_detail
+
+    # Updated Jira detail payload with full parent dict is served from cache
+    detail_with_parent = {
+        **new_detail,
+        "parent": {
+            "key": "ADR-100",
+            "summary": "Parent Epic",
+            "status": "In Progress",
+            "status_category": "indeterminate",
+            "issue_type": "Epic",
+            "url": "https://example.com/browse/ADR-100",
+        },
+    }
+    cache.set(item, detail_with_parent)
+    assert cache.get(item) == detail_with_parent

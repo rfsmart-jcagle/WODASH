@@ -11,6 +11,7 @@ import {
   IconGitPullRequestDraft,
   IconSquareCheck,
 } from "@tabler/icons-react";
+import type { ReactNode } from "react";
 import type { Source, WorkItem } from "../types";
 
 interface PlatformBrandIconProps {
@@ -75,6 +76,50 @@ export function SourceIcon({ source, size = 16 }: SourceIconProps) {
   }
 }
 
+interface JiraIssueTypeIconProps {
+  issueType?: string | null;
+  size?: number;
+  showTooltip?: boolean;
+}
+
+export function JiraIssueTypeIcon({
+  issueType,
+  size = 15,
+  showTooltip = true,
+}: JiraIssueTypeIconProps) {
+  const normalized = String(issueType || "").toLowerCase();
+  let icon: ReactNode;
+  let tooltip: string;
+
+  if (normalized === "bug") {
+    icon = <IconBug size={size} stroke={1.9} className="item-icon icon-bug" />;
+    tooltip = "Jira Bug";
+  } else if (normalized === "epic") {
+    icon = <IconBolt size={size} stroke={1.9} className="item-icon icon-epic" />;
+    tooltip = "Jira Epic";
+  } else if (normalized === "story") {
+    icon = <IconBookmark size={size} stroke={1.9} className="item-icon icon-story" />;
+    tooltip = "Jira Story";
+  } else {
+    icon = <IconSquareCheck size={size} stroke={1.9} className="item-icon icon-jira" />;
+    tooltip = `Jira ${issueType || "Task"}`;
+  }
+
+  if (!showTooltip) {
+    return <span className="icon-wrap">{icon}</span>;
+  }
+
+  return (
+    <span
+      data-tooltip-id="wodash-tooltip"
+      data-tooltip-content={tooltip}
+      className="icon-wrap"
+    >
+      {icon}
+    </span>
+  );
+}
+
 interface ItemIconProps {
   item: WorkItem;
   size?: number;
@@ -82,48 +127,11 @@ interface ItemIconProps {
 
 export function ItemIcon({ item, size = 15 }: ItemIconProps) {
   if (item.source === "jira") {
-    const issueType = String(item.metadata.issue_type || "").toLowerCase();
-    if (issueType === "bug") {
-      return (
-        <span
-          data-tooltip-id="wodash-tooltip"
-          data-tooltip-content="Jira Bug"
-          className="icon-wrap"
-        >
-          <IconBug size={size} stroke={1.9} className="item-icon icon-bug" />
-        </span>
-      );
-    }
-    if (issueType === "epic") {
-      return (
-        <span
-          data-tooltip-id="wodash-tooltip"
-          data-tooltip-content="Jira Epic"
-          className="icon-wrap"
-        >
-          <IconBolt size={size} stroke={1.9} className="item-icon icon-epic" />
-        </span>
-      );
-    }
-    if (issueType === "story") {
-      return (
-        <span
-          data-tooltip-id="wodash-tooltip"
-          data-tooltip-content="Jira Story"
-          className="icon-wrap"
-        >
-          <IconBookmark size={size} stroke={1.9} className="item-icon icon-story" />
-        </span>
-      );
-    }
     return (
-      <span
-        data-tooltip-id="wodash-tooltip"
-        data-tooltip-content={`Jira ${item.metadata.issue_type || "Task"}`}
-        className="icon-wrap"
-      >
-        <IconSquareCheck size={size} stroke={1.9} className="item-icon icon-jira" />
-      </span>
+      <JiraIssueTypeIcon
+        issueType={item.metadata.issue_type as string | undefined}
+        size={size}
+      />
     );
   }
 

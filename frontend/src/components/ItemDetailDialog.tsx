@@ -32,7 +32,7 @@ import {
   type TodoDetail,
   type WorkItem,
 } from "../types";
-import { ItemIcon, PlatformBrandIcon } from "./ItemIcon";
+import { ItemIcon, JiraIssueTypeIcon, PlatformBrandIcon } from "./ItemIcon";
 
 interface ItemDetailDialogProps {
   itemId: string | null;
@@ -1092,6 +1092,34 @@ export function ItemDetailDialog({
                   <span className="detail-eyebrow-label">
                     {itemEyebrowLabel(item, activeData?.detail)}
                   </span>
+                  {jiraDetail?.parent && (
+                    <>
+                      <span className="detail-eyebrow-sep" aria-hidden="true">
+                        •
+                      </span>
+                      <span className="detail-eyebrow-parent-label">Parent:</span>
+                      <button
+                        type="button"
+                        className="detail-parent-link"
+                        onClick={() =>
+                          onNavigateItem(
+                            `jira:${jiraDetail.parent!.key}`,
+                            buildSubItemWorkItem(jiraDetail.parent!)
+                          )
+                        }
+                        title={jiraDetail.parent.summary}
+                        data-tooltip-id="wodash-tooltip"
+                        data-tooltip-content={jiraDetail.parent.summary}
+                      >
+                        <JiraIssueTypeIcon
+                          issueType={jiraDetail.parent.issue_type}
+                          size={13}
+                          showTooltip={false}
+                        />
+                        <span className="mono">{jiraDetail.parent.key}</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
               <h2>{item?.title || "Loading…"}</h2>

@@ -80,7 +80,7 @@ export interface JiraDetail {
   reporter: string | null;
   labels: string[];
   sprint: string | null;
-  parent: { key: string; summary: string | null; url: string | null } | null;
+  parent?: JiraSubItem | null;
   sub_items?: JiraSubItem[];
   blocked_by?: JiraSubItem[];
   blocks?: JiraSubItem[];

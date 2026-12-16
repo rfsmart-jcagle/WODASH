@@ -479,3 +479,66 @@ def test_fetch_jira_detail_parses_blocking_issuelinks_and_ignores_unrelated() ->
         ]
 
     asyncio.run(_run())
+
+
+def test_fetch_jira_detail_parses_parent_when_present_and_none_when_absent() -> None:
+    subtask_payload = {
+        "key": "ADR-1088",
+        "fields": {
+            "summary": "Deploy SCP change to ADRIA-Data",
+            "status": {"name": "Backlog"},
+            "issuetype": {"name": "Sub-task"},
+            "description": "",
+            "labels": [],
+            "comment": {"comments": []},
+            "parent": {
+                "key": "ADR-960",
+                "fields": {
+                    "summary": "Add SCP support cases",
+                    "status": {
+                        "name": "In Progress",
+                        "statusCategory": {"key": "indeterminate", "name": "In Progress"},
+                    },
+                    "issuetype": {"name": "Task"},
+                },
+            },
+            "subtasks": [],
+        },
+    }
+    standalone_payload = {
+        "key": "ADR-960",
+        "fields": {
+            "summary": "Add SCP support cases",
+            "status": {"name": "In Progress"},
+            "issuetype": {"name": "Task"},
+            "description": "",
+            "labels": [],
+            "comment": {"comments": []},
+            "subtasks": [],
+        },
+    }
+
+    async def _run() -> None:
+        client, requests = _mock_client(
+            [
+                ("/issue/ADR-1088", subtask_payload),
+                ("/issue/ADR-960", standalone_payload),
+            ]
+        )
+        async with client:
+            with patch("backend.jira_client.get_jira_credentials", return_value=("u@example.com", "tok")):
+                subtask_detail = await fetch_jira_detail("ADR-1088", _cfg(), client)
+                standalone_detail = await fetch_jira_detail("ADR-960", _cfg(), client)
+
+        assert "parent" in requests[0].url.params["fields"]
+        assert subtask_detail["parent"] == {
+            "key": "ADR-960",
+            "summary": "Add SCP support cases",
+            "status": "In Progress",
+            "status_category": "indeterminate",
+            "issue_type": "Task",
+            "url": "https://rfsmart-products.atlassian.net/browse/ADR-960",
+        }
+        assert standalone_detail["parent"] is None
+
+    asyncio.run(_run())

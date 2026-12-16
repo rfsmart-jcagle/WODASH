@@ -152,6 +152,7 @@ def test_background_prefetch_caches_in_progress_detail(tmp_path: Path) -> None:
         "status": "In Progress",
         "issue_type": "Task",
         "description": "Prefetched body",
+        "parent": None,
         "sub_items": [],
         "blocked_by": [],
         "blocks": [],
