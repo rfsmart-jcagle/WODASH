@@ -153,6 +153,8 @@ def test_background_prefetch_caches_in_progress_detail(tmp_path: Path) -> None:
         "issue_type": "Task",
         "description": "Prefetched body",
         "sub_items": [],
+        "blocked_by": [],
+        "blocks": [],
         "comments": [],
         "labels": [],
         "url": "https://rfsmart-products.atlassian.net/browse/ADR-901",

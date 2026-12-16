@@ -82,6 +82,8 @@ export interface JiraDetail {
   sprint: string | null;
   parent: { key: string; summary: string | null; url: string | null } | null;
   sub_items?: JiraSubItem[];
+  blocked_by?: JiraSubItem[];
+  blocks?: JiraSubItem[];
   description: string;
   comments: { author: string; body: string; created_at: string | null }[];
   created_at: string | null;

@@ -203,7 +203,7 @@ def test_get_or_fetch_deduplicates_concurrent_requests_and_supports_fresh() -> N
     asyncio.run(_run())
 
 
-def test_jira_cache_entry_without_sub_items_is_treated_as_miss() -> None:
+def test_jira_cache_entry_without_sub_items_or_blocking_links_is_treated_as_miss() -> None:
     now = 1000.0
     cache = DetailCache(clock=lambda: now)
     item = _jira_item("ADR-200", updated_at=T0)
@@ -212,7 +212,30 @@ def test_jira_cache_entry_without_sub_items_is_treated_as_miss() -> None:
     cache.set(item, {"kind": "jira", "key": "ADR-200", "summary": "Old schema"})
     assert cache.get(item) is None
 
-    # Updated Jira detail payload with "sub_items" is served from cache
-    new_detail = {"kind": "jira", "key": "ADR-200", "summary": "New schema", "sub_items": []}
+    # Payload missing "blocked_by" or "blocks" should also be treated as a cache miss
+    cache.set(item, {"kind": "jira", "key": "ADR-200", "summary": "No links", "sub_items": []})
+    assert cache.get(item) is None
+
+    cache.set(
+        item,
+        {"kind": "jira", "key": "ADR-200", "summary": "Missing blocks", "sub_items": [], "blocked_by": []},
+    )
+    assert cache.get(item) is None
+
+    cache.set(
+        item,
+        {"kind": "jira", "key": "ADR-200", "summary": "Missing blocked_by", "sub_items": [], "blocks": []},
+    )
+    assert cache.get(item) is None
+
+    # Updated Jira detail payload with all required fields is served from cache
+    new_detail = {
+        "kind": "jira",
+        "key": "ADR-200",
+        "summary": "New schema",
+        "sub_items": [],
+        "blocked_by": [],
+        "blocks": [],
+    }
     cache.set(item, new_detail)
     assert cache.get(item) == new_detail

@@ -1,7 +1,9 @@
 import {
   IconAlertHexagon,
   IconAlertTriangle,
+  IconArrowLeft,
   IconArrowRight,
+  IconBan,
   IconBox,
   IconClock,
   IconExternalLink,
@@ -37,6 +39,10 @@ interface ItemDetailDialogProps {
   initialItem?: WorkItem | null;
   onClose: () => void;
   onNavigateItem: (id: string, fallbackItem?: WorkItem) => void;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onGoBack: () => void;
+  onGoForward: () => void;
   onMoveTodo: (id: string, lane: Lane) => Promise<void> | void;
   onArchiveTodo: (id: string) => Promise<void> | void;
   onEditTodo: (item: WorkItem) => void;
@@ -924,6 +930,10 @@ export function ItemDetailDialog({
   initialItem = null,
   onClose,
   onNavigateItem,
+  canGoBack,
+  canGoForward,
+  onGoBack,
+  onGoForward,
   onMoveTodo,
   onArchiveTodo,
   onEditTodo,
@@ -977,11 +987,34 @@ export function ItemDetailDialog({
   useEffect(() => {
     if (!itemId) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.ctrlKey && !e.metaKey && !e.altKey) {
+        const key = e.key.toLowerCase();
+        if (key === "o") {
+          e.preventDefault();
+          if (canGoBack) onGoBack();
+        } else if (key === "i") {
+          e.preventDefault();
+          if (canGoForward) onGoForward();
+        }
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [itemId, onClose]);
+  }, [itemId, onClose, canGoBack, canGoForward, onGoBack, onGoForward]);
 
   if (!itemId) return null;
 
@@ -990,6 +1023,8 @@ export function ItemDetailDialog({
   const jiraDetail = activeData?.detail.kind === "jira" ? activeData.detail : null;
   const prDetail = activeData?.detail.kind === "pr" ? activeData.detail : null;
   const subItems = jiraDetail?.sub_items ?? [];
+  const blockedBy = jiraDetail?.blocked_by ?? [];
+  const blocks = jiraDetail?.blocks ?? [];
   const linkedJira = activeData?.linked_items.find((li) => li.source === "jira");
   const linkedPrs =
     activeData?.linked_items.filter(
@@ -1011,6 +1046,37 @@ export function ItemDetailDialog({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="jumplist-nav"
+        role="group"
+        aria-label="Dialog navigation history"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="jumplist-btn"
+          onClick={onGoBack}
+          disabled={!canGoBack}
+          title="Back (^O)"
+          aria-label="Back (^O)"
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content="Back (^O)"
+        >
+          <IconArrowLeft size={16} stroke={2} />
+        </button>
+        <button
+          type="button"
+          className="jumplist-btn"
+          onClick={onGoForward}
+          disabled={!canGoForward}
+          title="Forward (^I)"
+          aria-label="Forward (^I)"
+          data-tooltip-id="wodash-tooltip"
+          data-tooltip-content="Forward (^I)"
+        >
+          <IconArrowRight size={16} stroke={2} />
+        </button>
+      </div>
       <div
         className="detail-modal"
         role="dialog"
@@ -1260,6 +1326,76 @@ export function ItemDetailDialog({
                     className={`status-badge sub-item-status ${subItemStatusTone(sub.status, sub.status_category)}`}
                   >
                     {sub.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Jira "Blocked by" linked issues */}
+        {blockedBy.length > 0 && (
+          <div className="sub-items-bar blocked-by-bar">
+            <div className="sub-items-header">
+              <span className="related-label linked-label-danger">
+                <IconBan size={13} stroke={2.2} />
+                Blocked by ({blockedBy.length})
+              </span>
+            </div>
+            <div className="sub-items-list">
+              {blockedBy.map((linked) => (
+                <button
+                  key={linked.key}
+                  type="button"
+                  className="sub-item-row sub-item-row-clickable linked-row-danger"
+                  onClick={() => onNavigateItem(`jira:${linked.key}`, buildSubItemWorkItem(linked))}
+                  data-tooltip-id="wodash-tooltip"
+                  data-tooltip-content={`View ${linked.key} in WODASH`}
+                >
+                  <span className="sub-item-key mono detail-link inline-ext-link">
+                    <PlatformBrandIcon source="jira" url={linked.url} size={13} className="icon-jira" />
+                    {linked.key}
+                  </span>
+                  <span className="sub-item-summary">{linked.summary}</span>
+                  <span
+                    className={`status-badge sub-item-status ${subItemStatusTone(linked.status, linked.status_category)}`}
+                  >
+                    {linked.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Jira "Blocks" linked issues */}
+        {blocks.length > 0 && (
+          <div className="sub-items-bar blocks-bar">
+            <div className="sub-items-header">
+              <span className="related-label linked-label-warn">
+                <IconAlertTriangle size={13} stroke={2.2} />
+                Blocks ({blocks.length})
+              </span>
+            </div>
+            <div className="sub-items-list">
+              {blocks.map((linked) => (
+                <button
+                  key={linked.key}
+                  type="button"
+                  className="sub-item-row sub-item-row-clickable linked-row-warn"
+                  onClick={() => onNavigateItem(`jira:${linked.key}`, buildSubItemWorkItem(linked))}
+                  data-tooltip-id="wodash-tooltip"
+                  data-tooltip-content={`View ${linked.key} in WODASH`}
+                >
+                  <span className="sub-item-key mono detail-link inline-ext-link">
+                    <PlatformBrandIcon source="jira" url={linked.url} size={13} className="icon-jira" />
+                    {linked.key}
+                  </span>
+                  <span className="sub-item-summary">{linked.summary}</span>
+                  <span
+                    className={`status-badge sub-item-status ${subItemStatusTone(linked.status, linked.status_category)}`}
+                  >
+                    {linked.status}
                   </span>
                 </button>
               ))}

@@ -18,6 +18,12 @@ import { ItemDetailDialog } from "./components/ItemDetailDialog";
 import { SearchModal } from "./components/SearchModal";
 import { TodoModal } from "./components/TodoModal";
 import {
+  loadJumplist,
+  pushJumplistEntry,
+  saveJumplist,
+  type JumplistState,
+} from "./jumplist";
+import {
   isFocusItem,
   type ColumnFilter,
   type DashboardSnapshot,
@@ -70,6 +76,7 @@ export default function App() {
   const [sourceFilter, setSourceFilter] = useState<ColumnFilter>("all");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [selectedFallbackItem, setSelectedFallbackItem] = useState<WorkItem | null>(null);
+  const [jumplist, setJumplist] = useState<JumplistState>(() => loadJumplist());
   const [searchOpen, setSearchOpen] = useState(false);
   const [todoModalOpen, setTodoModalOpen] = useState(false);
   const [editingTodo, setEditingTodo] = useState<WorkItem | null>(null);
@@ -91,6 +98,10 @@ export default function App() {
       // ignore storage errors
     }
   }, [showDone]);
+
+  useEffect(() => {
+    saveJumplist(jumplist);
+  }, [jumplist]);
 
   useEffect(() => {
     fetchSnapshot().then(setSnapshot).catch(() => {});
@@ -118,10 +129,40 @@ export default function App() {
     return snapshot.items.find((item) => item.id === selectedItemId) ?? selectedFallbackItem;
   }, [selectedItemId, snapshot.items, selectedFallbackItem]);
 
-  const handleSelectItem = useCallback((id: string, fallbackItem?: WorkItem) => {
-    setSelectedItemId(id);
-    setSelectedFallbackItem(fallbackItem ?? null);
-  }, []);
+  const handleSelectItem = useCallback(
+    (id: string, fallbackItem?: WorkItem) => {
+      const resolvedFallback =
+        fallbackItem ?? snapshot.items.find((item) => item.id === id);
+      setSelectedItemId(id);
+      setSelectedFallbackItem(resolvedFallback ?? null);
+      setJumplist((prev) => pushJumplistEntry(prev, id, resolvedFallback));
+    },
+    [snapshot.items]
+  );
+
+  const canGoBack = jumplist.index > 0;
+  const canGoForward =
+    jumplist.index >= 0 && jumplist.index < jumplist.entries.length - 1;
+
+  const handleJumpBack = useCallback(() => {
+    if (jumplist.index <= 0) return;
+    const nextIndex = jumplist.index - 1;
+    const entry = jumplist.entries[nextIndex];
+    if (!entry) return;
+    setJumplist({ ...jumplist, index: nextIndex });
+    setSelectedItemId(entry.id);
+    setSelectedFallbackItem(entry.fallbackItem ?? null);
+  }, [jumplist]);
+
+  const handleJumpForward = useCallback(() => {
+    if (jumplist.index < 0 || jumplist.index >= jumplist.entries.length - 1) return;
+    const nextIndex = jumplist.index + 1;
+    const entry = jumplist.entries[nextIndex];
+    if (!entry) return;
+    setJumplist({ ...jumplist, index: nextIndex });
+    setSelectedItemId(entry.id);
+    setSelectedFallbackItem(entry.fallbackItem ?? null);
+  }, [jumplist]);
 
   const handleCloseDetail = useCallback(() => {
     setSelectedItemId(null);
@@ -361,6 +402,10 @@ export default function App() {
         initialItem={selectedItem}
         onClose={handleCloseDetail}
         onNavigateItem={handleSelectItem}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        onGoBack={handleJumpBack}
+        onGoForward={handleJumpForward}
         onMoveTodo={handleMoveTodo}
         onArchiveTodo={handleArchiveTodo}
         onEditTodo={(item) => {

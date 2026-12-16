@@ -163,7 +163,12 @@ async def fetch_jira_issues(
     return parse_jira_response(data, cfg, epic_child_keys=epic_child_keys)
 
 
-def _parse_sub_item(raw: dict[str, Any], cfg: JiraConfig) -> dict[str, Any] | None:
+def _parse_sub_item(
+    raw: dict[str, Any],
+    cfg: JiraConfig,
+    *,
+    default_issue_type: str = "Sub-task",
+) -> dict[str, Any] | None:
     sub_key = raw.get("key")
     if not sub_key:
         return None
@@ -175,9 +180,50 @@ def _parse_sub_item(raw: dict[str, Any], cfg: JiraConfig) -> dict[str, Any] | No
         "summary": fields.get("summary") or sub_key,
         "status": status_obj.get("name") or "Unknown",
         "status_category": status_cat.get("key"),
-        "issue_type": (fields.get("issuetype") or {}).get("name") or "Sub-task",
+        "issue_type": (fields.get("issuetype") or {}).get("name") or default_issue_type,
         "url": f"{cfg.site}/browse/{sub_key}",
     }
+
+
+def _parse_blocking_links(
+    issuelinks: list[dict[str, Any]],
+    cfg: JiraConfig,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Extract deduplicated 'blocked_by' and 'blocks' issues from Jira issuelinks."""
+    blocked_by: list[dict[str, Any]] = []
+    blocks: list[dict[str, Any]] = []
+    seen_blocked_by: set[str] = set()
+    seen_blocks: set[str] = set()
+
+    for link in issuelinks:
+        if not isinstance(link, dict):
+            continue
+        link_type = link.get("type") or {}
+        if not isinstance(link_type, dict):
+            continue
+        type_name = str(link_type.get("name") or "").strip().lower()
+        inward_desc = str(link_type.get("inward") or "").strip().lower()
+        outward_desc = str(link_type.get("outward") or "").strip().lower()
+
+        inward_issue = link.get("inwardIssue")
+        if isinstance(inward_issue, dict) and (
+            "blocked by" in inward_desc or type_name == "blocks"
+        ):
+            parsed = _parse_sub_item(inward_issue, cfg, default_issue_type="Task")
+            if parsed and parsed["key"] not in seen_blocked_by:
+                seen_blocked_by.add(parsed["key"])
+                blocked_by.append(parsed)
+
+        outward_issue = link.get("outwardIssue")
+        if isinstance(outward_issue, dict) and (
+            "blocks" in outward_desc or type_name == "blocks"
+        ):
+            parsed = _parse_sub_item(outward_issue, cfg, default_issue_type="Task")
+            if parsed and parsed["key"] not in seen_blocks:
+                seen_blocks.add(parsed["key"])
+                blocks.append(parsed)
+
+    return blocked_by, blocks
 
 
 async def fetch_jira_detail(
@@ -189,7 +235,7 @@ async def fetch_jira_detail(
     url = f"https://api.atlassian.com/ex/jira/{cfg.cloud_id}/rest/api/2/issue/{key}"
     fields = (
         f"summary,status,issuetype,priority,assignee,reporter,labels,description,"
-        f"comment,parent,subtasks,created,updated,{cfg.story_points_field},{cfg.sprint_field}"
+        f"comment,parent,subtasks,issuelinks,created,updated,{cfg.story_points_field},{cfg.sprint_field}"
     )
     response = await client.get(
         url,
@@ -254,6 +300,8 @@ async def fetch_jira_detail(
                 seen_sub_keys.add(parsed["key"])
                 sub_items.append(parsed)
 
+    blocked_by, blocks = _parse_blocking_links(f.get("issuelinks") or [], cfg)
+
     return {
         "kind": "jira",
         "key": resolved_key,
@@ -276,6 +324,8 @@ async def fetch_jira_detail(
             else None
         ),
         "sub_items": sub_items,
+        "blocked_by": blocked_by,
+        "blocks": blocks,
         "description": f.get("description") or "",
         "comments": comments,
         "created_at": f.get("created"),

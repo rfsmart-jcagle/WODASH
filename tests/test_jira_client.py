@@ -303,3 +303,179 @@ def test_fetch_jira_issues_batches_epic_children_with_pagination_and_dedup() -> 
         assert by_key["ADR-857"].sub_item_count == 1
 
     asyncio.run(_run())
+
+
+def test_fetch_jira_detail_parses_blocking_issuelinks_and_ignores_unrelated() -> None:
+    issue_payload = {
+        "key": "ADR-500",
+        "fields": {
+            "summary": "Main feature ticket",
+            "status": {"name": "In Progress"},
+            "issuetype": {"name": "Story"},
+            "description": "Feature details",
+            "labels": [],
+            "comment": {"comments": []},
+            "subtasks": [],
+            "issuelinks": [
+                {
+                    "type": {
+                        "name": "Blocks",
+                        "inward": "is blocked by",
+                        "outward": "blocks",
+                    },
+                    "inwardIssue": {
+                        "key": "ADR-401",
+                        "fields": {
+                            "summary": "Upstream schema migration",
+                            "status": {
+                                "name": "In Progress",
+                                "statusCategory": {"key": "indeterminate"},
+                            },
+                            "issuetype": {"name": "Task"},
+                        },
+                    },
+                },
+                # Duplicate blocked_by key should be deduplicated preserving order
+                {
+                    "type": {
+                        "name": "Blocks",
+                        "inward": "is blocked by",
+                        "outward": "blocks",
+                    },
+                    "inwardIssue": {
+                        "key": "ADR-401",
+                        "fields": {
+                            "summary": "Duplicate upstream schema migration",
+                            "status": {"name": "In Progress"},
+                            "issuetype": {"name": "Task"},
+                        },
+                    },
+                },
+                {
+                    "type": {
+                        "name": "Blocker",
+                        "inward": "blocked by",
+                        "outward": "blocks",
+                    },
+                    "inwardIssue": {
+                        "key": "ADR-402",
+                        "fields": {
+                            "summary": "Auth token fix",
+                            "status": {
+                                "name": "Closed",
+                                "statusCategory": {"key": "done"},
+                            },
+                            "issuetype": {"name": "Bug"},
+                        },
+                    },
+                },
+                {
+                    "type": {
+                        "name": "Blocks",
+                        "inward": "is blocked by",
+                        "outward": "blocks",
+                    },
+                    "outwardIssue": {
+                        "key": "ADR-601",
+                        "fields": {
+                            "summary": "Downstream UI rollout",
+                            "status": {
+                                "name": "Backlog",
+                                "statusCategory": {"key": "new"},
+                            },
+                            "issuetype": {"name": "Story"},
+                        },
+                    },
+                },
+                # Duplicate blocks key should be deduplicated
+                {
+                    "type": {
+                        "name": "Blocks",
+                        "inward": "is blocked by",
+                        "outward": "blocks",
+                    },
+                    "outwardIssue": {
+                        "key": "ADR-601",
+                        "fields": {
+                            "summary": "Duplicate downstream rollout",
+                            "status": {"name": "Backlog"},
+                            "issuetype": {"name": "Story"},
+                        },
+                    },
+                },
+                # Unrelated link types must be ignored
+                {
+                    "type": {
+                        "name": "Relates",
+                        "inward": "relates to",
+                        "outward": "relates to",
+                    },
+                    "inwardIssue": {
+                        "key": "ADR-701",
+                        "fields": {"summary": "Related ticket", "status": {"name": "Open"}},
+                    },
+                },
+                {
+                    "type": {
+                        "name": "Cloners",
+                        "inward": "is cloned by",
+                        "outward": "clones",
+                    },
+                    "outwardIssue": {
+                        "key": "ADR-702",
+                        "fields": {"summary": "Cloned ticket", "status": {"name": "Open"}},
+                    },
+                },
+                {
+                    "type": {
+                        "name": "Duplicate",
+                        "inward": "is duplicated by",
+                        "outward": "duplicates",
+                    },
+                    "outwardIssue": {
+                        "key": "ADR-703",
+                        "fields": {"summary": "Duplicate ticket", "status": {"name": "Closed"}},
+                    },
+                },
+            ],
+        },
+    }
+
+    async def _run() -> None:
+        client, requests = _mock_client([("/issue/ADR-500", issue_payload)])
+        async with client:
+            with patch("backend.jira_client.get_jira_credentials", return_value=("u@example.com", "tok")):
+                detail = await fetch_jira_detail("ADR-500", _cfg(), client)
+
+        assert len(requests) == 1
+        assert "issuelinks" in requests[0].url.params["fields"]
+        assert detail["blocked_by"] == [
+            {
+                "key": "ADR-401",
+                "summary": "Upstream schema migration",
+                "status": "In Progress",
+                "status_category": "indeterminate",
+                "issue_type": "Task",
+                "url": "https://rfsmart-products.atlassian.net/browse/ADR-401",
+            },
+            {
+                "key": "ADR-402",
+                "summary": "Auth token fix",
+                "status": "Closed",
+                "status_category": "done",
+                "issue_type": "Bug",
+                "url": "https://rfsmart-products.atlassian.net/browse/ADR-402",
+            },
+        ]
+        assert detail["blocks"] == [
+            {
+                "key": "ADR-601",
+                "summary": "Downstream UI rollout",
+                "status": "Backlog",
+                "status_category": "new",
+                "issue_type": "Story",
+                "url": "https://rfsmart-products.atlassian.net/browse/ADR-601",
+            },
+        ]
+
+    asyncio.run(_run())
