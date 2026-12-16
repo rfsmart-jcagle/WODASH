@@ -108,8 +108,9 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
               <div className="rules-view-pill-card">
                 <strong>Column View</strong>
                 <span>
-                  Kanban lanes across all sources with source/flag filter pills. Hides{" "}
-                  <code>QA In Progress</code> Jira tickets when a linked open PR is already shown.
+                  Kanban lanes across all sources with source/flag filter pills. In{" "}
+                  <strong>Waiting / Blocked</strong>, shows linked open PR(s) instead of the Jira
+                  ticket when a ticket has a linked PR.
                 </span>
               </div>
               <div className="rules-view-pill-card">
@@ -199,7 +200,9 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
               </div>
               <div className="rules-callout-note">
                 <strong>Cross-linking:</strong> Any PR whose branch name or title contains an{" "}
-                <code>ADR-###</code> key is automatically linked to its matching Jira ticket.
+                <code>ADR-###</code> key is automatically linked to its matching Jira ticket. In
+                Column View&apos;s <strong>Waiting / Blocked</strong> lane, linked open PR(s) are
+                shown instead of the Jira ticket.
               </div>
             </div>
           </section>
@@ -416,7 +419,10 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                   <tr>
                     <td><code>On Hold</code></td>
                     <td><span className="lane-pill lane-pill-waiting">Waiting / Blocked</span></td>
-                    <td>Wait for SME / blocker</td>
+                    <td>
+                      Wait for SME / blocker{" "}
+                      <span className="rules-muted">(hidden in Column View if a linked open PR exists)</span>
+                    </td>
                   </tr>
                   <tr>
                     <td><code>QA In Progress</code></td>

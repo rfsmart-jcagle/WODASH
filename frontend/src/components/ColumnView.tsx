@@ -76,11 +76,12 @@ export function ColumnView({
       .map((i) => i.id)
   );
 
-  // Hide QA In Progress Jira tickets when a corresponding open PR exists
+  // Hide Waiting / Blocked Jira tickets when a corresponding open PR exists
+  // so the linked PR(s) are shown instead of the Jira ticket
   const baseItems = items.filter((item) => {
     if (
       item.source === "jira" &&
-      item.native_status.toLowerCase() === "qa in progress" &&
+      item.lane === "waiting" &&
       item.linked_ids.some((lid) => openPrIds.has(lid))
     ) {
       return false;
