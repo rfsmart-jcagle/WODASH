@@ -455,7 +455,7 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                 column&apos;s <code>In Current Sprint</code> summary and appear in{" "}
                 <strong>Focus View</strong> (excluding Epics). Within any group of Jira tickets,
                 current sprint tickets always sort first. Jira sub-tasks can be toggled on or off
-                in Column and Grid views with <strong>Show: Sub-tasks</strong>.
+                in all views with <strong>Show: Sub-tasks</strong>.
               </p>
             </div>
 
@@ -510,7 +510,8 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                     Includes all <strong>In Progress</strong> items, <strong>Not Started</strong>{" "}
                     Jira tickets in the <strong>current sprint</strong>, and any{" "}
                     <strong>My PRs</strong> in <strong>Done</strong> — excluding{" "}
-                    <strong>Icebox</strong> items and Jira <strong>Epics</strong>.
+                    <strong>Icebox</strong> items and Jira <strong>Epics</strong> (and Jira
+                    sub-tasks when <strong>Show: Sub-tasks</strong> is off).
                   </li>
                   <li>
                     <strong>Ready to Merge</strong> group: your approved PRs waiting to be merged.

@@ -1,9 +1,10 @@
 import { sortLaneItems } from "../sorting";
-import { isFocusItem, type Lane, type WorkItem } from "../types";
+import { isFocusItem, isSubtask, type Lane, type WorkItem } from "../types";
 import { WorkItemCard } from "./WorkItemCard";
 
 interface FocusViewProps {
   items: WorkItem[];
+  showSubtasks: boolean;
   onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
@@ -12,12 +13,15 @@ interface FocusViewProps {
 
 export function FocusView({
   items,
+  showSubtasks,
   onSelectItem,
   onMoveTodo,
   onArchiveTodo,
   onEditTodo,
 }: FocusViewProps) {
-  const focusItems = items.filter(isFocusItem);
+  const focusItems = items.filter(
+    (item) => isFocusItem(item) && (showSubtasks || !isSubtask(item))
+  );
   const isReadyToMerge = (item: WorkItem) =>
     item.source === "my_prs" &&
     (item.lane === "done" || item.native_status.toLowerCase() === "approved");

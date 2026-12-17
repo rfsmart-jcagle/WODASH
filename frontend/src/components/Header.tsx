@@ -130,55 +130,57 @@ export function Header({
           </button>
         </nav>
 
-        {(view === "column" || view === "grid") && (
-          <div className="lane-toggles" role="group" aria-label="Display toggles">
-            <span className="lane-toggles-label">Show:</span>
-            <label
-              className={`lane-toggle ${showNotStarted ? "checked" : ""}`}
-              data-tooltip-id="wodash-tooltip"
-              data-tooltip-content={
-                showNotStarted ? "Hide Not Started column" : "Show Not Started column"
-              }
-            >
-              <IconLayoutSidebar size={14} stroke={1.8} />
-              <span>Not Started</span>
-              <input
-                type="checkbox"
-                checked={showNotStarted}
-                onChange={onToggleShowNotStarted}
-              />
-            </label>
-            <label
-              className={`lane-toggle ${showDone ? "checked" : ""}`}
-              data-tooltip-id="wodash-tooltip"
-              data-tooltip-content={showDone ? "Hide Done column" : "Show Done column"}
-            >
-              <IconLayoutSidebarRight size={14} stroke={1.8} />
-              <span>Done</span>
-              <input
-                type="checkbox"
-                checked={showDone}
-                onChange={onToggleShowDone}
-              />
-            </label>
-            <label
-              className={`lane-toggle ${showSubtasks ? "checked" : ""}`}
-              data-tooltip-id="wodash-tooltip"
-              data-tooltip-content={
-                showSubtasks ? "Hide Jira sub-tasks" : "Show Jira sub-tasks"
-              }
-            >
-              <IconSubtask size={14} stroke={1.9} />
-              <span>Sub-tasks</span>
-              <input
-                type="checkbox"
-                checked={showSubtasks}
-                onChange={onToggleShowSubtasks}
-                aria-label="Show Sub-tasks"
-              />
-            </label>
-          </div>
-        )}
+        <div className="lane-toggles" role="group" aria-label="Display toggles">
+          <span className="lane-toggles-label">Show:</span>
+          {(view === "column" || view === "grid") && (
+            <>
+              <label
+                className={`lane-toggle ${showNotStarted ? "checked" : ""}`}
+                data-tooltip-id="wodash-tooltip"
+                data-tooltip-content={
+                  showNotStarted ? "Hide Not Started column" : "Show Not Started column"
+                }
+              >
+                <IconLayoutSidebar size={14} stroke={1.8} />
+                <span>Not Started</span>
+                <input
+                  type="checkbox"
+                  checked={showNotStarted}
+                  onChange={onToggleShowNotStarted}
+                />
+              </label>
+              <label
+                className={`lane-toggle ${showDone ? "checked" : ""}`}
+                data-tooltip-id="wodash-tooltip"
+                data-tooltip-content={showDone ? "Hide Done column" : "Show Done column"}
+              >
+                <IconLayoutSidebarRight size={14} stroke={1.8} />
+                <span>Done</span>
+                <input
+                  type="checkbox"
+                  checked={showDone}
+                  onChange={onToggleShowDone}
+                />
+              </label>
+            </>
+          )}
+          <label
+            className={`lane-toggle ${showSubtasks ? "checked" : ""}`}
+            data-tooltip-id="wodash-tooltip"
+            data-tooltip-content={
+              showSubtasks ? "Hide Jira sub-tasks" : "Show Jira sub-tasks"
+            }
+          >
+            <IconSubtask size={14} stroke={1.9} />
+            <span>Sub-tasks</span>
+            <input
+              type="checkbox"
+              checked={showSubtasks}
+              onChange={onToggleShowSubtasks}
+              aria-label="Show Sub-tasks"
+            />
+          </label>
+        </div>
       </div>
 
       <div className="header-right">

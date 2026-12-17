@@ -25,6 +25,7 @@ import {
 } from "./jumplist";
 import {
   isFocusItem,
+  isSubtask,
   type ColumnFilter,
   type DashboardSnapshot,
   type Lane,
@@ -132,8 +133,11 @@ export default function App() {
   }, []);
 
   const focusCount = useMemo(
-    () => snapshot.items.filter(isFocusItem).length,
-    [snapshot.items]
+    () =>
+      snapshot.items.filter(
+        (item) => isFocusItem(item) && (showSubtasks || !isSubtask(item))
+      ).length,
+    [snapshot.items, showSubtasks]
   );
 
   const selectedItem = useMemo(() => {
@@ -392,6 +396,7 @@ export default function App() {
         {view === "focus" && (
           <FocusView
             items={snapshot.items}
+            showSubtasks={showSubtasks}
             onSelectItem={handleSelectItem}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}
