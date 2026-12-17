@@ -9,6 +9,7 @@ import {
   IconRefresh,
   IconRunSprint,
   IconSearch,
+  IconSubtask,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import type { SyncStatus, ViewMode } from "../types";
@@ -20,6 +21,8 @@ interface HeaderProps {
   onToggleShowNotStarted: () => void;
   showDone: boolean;
   onToggleShowDone: () => void;
+  showSubtasks: boolean;
+  onToggleShowSubtasks: () => void;
   focusCount: number;
   archivedCount: number;
   onOpenSearch: () => void;
@@ -48,6 +51,8 @@ export function Header({
   onToggleShowNotStarted,
   showDone,
   onToggleShowDone,
+  showSubtasks,
+  onToggleShowSubtasks,
   focusCount,
   archivedCount,
   onOpenSearch,
@@ -126,7 +131,7 @@ export function Header({
         </nav>
 
         {(view === "column" || view === "grid") && (
-          <div className="lane-toggles" role="group" aria-label="Column visibility">
+          <div className="lane-toggles" role="group" aria-label="Display toggles">
             <span className="lane-toggles-label">Show:</span>
             <label
               className={`lane-toggle ${showNotStarted ? "checked" : ""}`}
@@ -154,6 +159,22 @@ export function Header({
                 type="checkbox"
                 checked={showDone}
                 onChange={onToggleShowDone}
+              />
+            </label>
+            <label
+              className={`lane-toggle ${showSubtasks ? "checked" : ""}`}
+              data-tooltip-id="wodash-tooltip"
+              data-tooltip-content={
+                showSubtasks ? "Hide Jira sub-tasks" : "Show Jira sub-tasks"
+              }
+            >
+              <IconSubtask size={14} stroke={1.9} />
+              <span>Sub-tasks</span>
+              <input
+                type="checkbox"
+                checked={showSubtasks}
+                onChange={onToggleShowSubtasks}
+                aria-label="Show Sub-tasks"
               />
             </label>
           </div>

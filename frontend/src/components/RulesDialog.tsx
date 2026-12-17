@@ -454,7 +454,8 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
                 tickets in the active sprint are counted in the <strong>Not Started</strong>{" "}
                 column&apos;s <code>In Current Sprint</code> summary and appear in{" "}
                 <strong>Focus View</strong> (excluding Epics). Within any group of Jira tickets,
-                current sprint tickets always sort first.
+                current sprint tickets always sort first. Jira sub-tasks can be toggled on or off
+                in Column and Grid views with <strong>Show: Sub-tasks</strong>.
               </p>
             </div>
 

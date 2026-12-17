@@ -1,6 +1,6 @@
 import { IconBox } from "@tabler/icons-react";
 import { partitionIcebox, sortLaneItems } from "../sorting";
-import { LANES, SOURCES, type Lane, type WorkItem } from "../types";
+import { isSubtask, LANES, SOURCES, type Lane, type WorkItem } from "../types";
 import { SourceIcon } from "./ItemIcon";
 import { WorkItemCard } from "./WorkItemCard";
 
@@ -8,6 +8,7 @@ interface GridViewProps {
   items: WorkItem[];
   showNotStarted: boolean;
   showDone: boolean;
+  showSubtasks: boolean;
   onSelectItem: (id: string) => void;
   onMoveTodo: (id: string, lane: Lane) => void;
   onArchiveTodo: (id: string) => void;
@@ -18,6 +19,7 @@ export function GridView({
   items,
   showNotStarted,
   showDone,
+  showSubtasks,
   onSelectItem,
   onMoveTodo,
   onArchiveTodo,
@@ -27,6 +29,9 @@ export function GridView({
     (showNotStarted || lane !== "not_started") && (showDone || lane !== "done");
 
   const visibleLanes = LANES.filter((lane) => isLaneVisible(lane.id));
+  const visibleItems = showSubtasks
+    ? items
+    : items.filter((item) => !isSubtask(item));
 
   const gridStyle = {
     gridTemplateColumns: `160px repeat(${visibleLanes.length}, minmax(0, 1fr))`,
@@ -37,7 +42,7 @@ export function GridView({
       <div className="grid-header" style={gridStyle}>
         <div className="grid-corner">Source</div>
         {visibleLanes.map((lane) => {
-          const laneCount = items.filter((item) => item.lane === lane.id).length;
+          const laneCount = visibleItems.filter((item) => item.lane === lane.id).length;
           return (
             <div key={lane.id} className={`grid-col-header lane-${lane.id}`}>
               <span>{lane.label}</span>
@@ -49,7 +54,7 @@ export function GridView({
 
       <div className="grid-body">
         {SOURCES.map((source) => {
-          const sourceItems = items.filter(
+          const sourceItems = visibleItems.filter(
             (item) => item.source === source.id && isLaneVisible(item.lane)
           );
           return (

@@ -12,6 +12,7 @@ import { partitionIcebox, sortLaneItems } from "../sorting";
 import {
   isEpic,
   isInCurrentSprint,
+  isSubtask,
   LANES,
   SOURCES,
   type ColumnFilter,
@@ -44,6 +45,7 @@ interface ColumnViewProps {
   items: WorkItem[];
   showNotStarted: boolean;
   showDone: boolean;
+  showSubtasks: boolean;
   sourceFilter: ColumnFilter;
   onChangeSourceFilter: (source: ColumnFilter) => void;
   onSelectItem: (id: string) => void;
@@ -56,6 +58,7 @@ export function ColumnView({
   items,
   showNotStarted,
   showDone,
+  showSubtasks,
   sourceFilter,
   onChangeSourceFilter,
   onSelectItem,
@@ -76,9 +79,12 @@ export function ColumnView({
       .map((i) => i.id)
   );
 
-  // Hide Waiting / Blocked Jira tickets when a corresponding open PR exists
-  // so the linked PR(s) are shown instead of the Jira ticket
+  // Hide Jira sub-tasks when toggled off, and hide Waiting / Blocked Jira tickets
+  // when a corresponding open PR exists so the linked PR(s) are shown instead
   const baseItems = items.filter((item) => {
+    if (!showSubtasks && isSubtask(item)) {
+      return false;
+    }
     if (
       item.source === "jira" &&
       item.lane === "waiting" &&

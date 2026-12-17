@@ -10,7 +10,6 @@ import {
   IconGitBranch,
   IconGitCommit,
   IconMessageCircle,
-  IconRefresh,
   IconRobot,
   IconX,
 } from "@tabler/icons-react";
@@ -944,11 +943,11 @@ export function ItemDetailDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (id: string, fresh = false) => {
+  const load = useCallback(async (id: string) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchItemDetail(id, fresh);
+      const res = await fetchItemDetail(id, false);
       setData(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load details");
@@ -1134,18 +1133,6 @@ export function ItemDetailDialog({
           </div>
 
           <div className="detail-header-actions">
-            {item && item.source !== "manual_todos" && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-icon"
-                onClick={() => load(itemId, true)}
-                disabled={loading}
-                data-tooltip-id="wodash-tooltip"
-                data-tooltip-content="Refresh live details"
-              >
-                <IconRefresh size={14} className={loading ? "spin" : ""} />
-              </button>
-            )}
             {item && (
               <label
                 className={`urgent-toggle ${item.urgent ? "urgent-toggle-checked" : ""}`}
@@ -1451,7 +1438,7 @@ export function ItemDetailDialog({
               detail={activeData.detail}
               onMoveTodo={(id, lane) => {
                 Promise.resolve(onMoveTodo(id, lane)).finally(() => {
-                  load(id, false);
+                  load(id);
                 });
               }}
               onArchiveTodo={onArchiveTodo}

@@ -53,6 +53,7 @@ const EMPTY_SNAPSHOT: DashboardSnapshot = {
 
 const STORAGE_KEY_SHOW_NOT_STARTED = "wodash_show_not_started";
 const STORAGE_KEY_SHOW_DONE = "wodash_show_done";
+const STORAGE_KEY_SHOW_SUBTASKS = "wodash_show_subtasks";
 
 function readStoredBoolean(key: string, defaultValue: boolean): boolean {
   try {
@@ -72,6 +73,9 @@ export default function App() {
   );
   const [showDone, setShowDone] = useState<boolean>(() =>
     readStoredBoolean(STORAGE_KEY_SHOW_DONE, true)
+  );
+  const [showSubtasks, setShowSubtasks] = useState<boolean>(() =>
+    readStoredBoolean(STORAGE_KEY_SHOW_SUBTASKS, true)
   );
   const [sourceFilter, setSourceFilter] = useState<ColumnFilter>("all");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -98,6 +102,14 @@ export default function App() {
       // ignore storage errors
     }
   }, [showDone]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY_SHOW_SUBTASKS, String(showSubtasks));
+    } catch {
+      // ignore storage errors
+    }
+  }, [showSubtasks]);
 
   useEffect(() => {
     saveJumplist(jumplist);
@@ -321,6 +333,8 @@ export default function App() {
         onToggleShowNotStarted={() => setShowNotStarted((prev) => !prev)}
         showDone={showDone}
         onToggleShowDone={() => setShowDone((prev) => !prev)}
+        showSubtasks={showSubtasks}
+        onToggleShowSubtasks={() => setShowSubtasks((prev) => !prev)}
         focusCount={focusCount}
         archivedCount={snapshot.archived_todos.length}
         onOpenSearch={() => setSearchOpen(true)}
@@ -346,6 +360,7 @@ export default function App() {
             items={snapshot.items}
             showNotStarted={showNotStarted}
             showDone={showDone}
+            showSubtasks={showSubtasks}
             sourceFilter={sourceFilter}
             onChangeSourceFilter={setSourceFilter}
             onSelectItem={handleSelectItem}
@@ -363,6 +378,7 @@ export default function App() {
             items={snapshot.items}
             showNotStarted={showNotStarted}
             showDone={showDone}
+            showSubtasks={showSubtasks}
             onSelectItem={handleSelectItem}
             onMoveTodo={handleMoveTodo}
             onArchiveTodo={handleArchiveTodo}

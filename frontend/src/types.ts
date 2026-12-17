@@ -201,6 +201,12 @@ export function isEpic(item: WorkItem): boolean {
   );
 }
 
+export function isSubtask(item: WorkItem): boolean {
+  if (item.source !== "jira") return false;
+  const issueType = String(item.metadata.issue_type || "").trim().toLowerCase();
+  return issueType === "sub-task" || issueType === "subtask";
+}
+
 export function isInCurrentSprint(item: WorkItem): boolean {
   return item.source === "jira" && Boolean(item.metadata.in_active_sprint);
 }
