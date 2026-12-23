@@ -23,6 +23,56 @@ GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
 RISK_MARKER = "<!-- pr-risk-rules -->"
 RISK_RULE_LINE = re.compile(r"^- \*\*([^*\n]+)\*\*:\s*(.+)$", re.MULTILINE)
 
+_FAILING_CHECK_CONCLUSIONS = frozenset(
+    {"FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}
+)
+_PENDING_CHECK_STATUSES = frozenset(
+    {"QUEUED", "IN_PROGRESS", "WAITING", "PENDING", "REQUESTED"}
+)
+_PENDING_CHECK_CONCLUSIONS = frozenset({"PENDING", "EXPECTED"})
+
+
+def _derive_checks_state(
+    checks: list[dict[str, Any]],
+    rollup_state: str | None,
+    *,
+    has_next_page: bool = False,
+) -> str | None:
+    """Derive CI rollup state from individual check contexts when available.
+
+    GitHub's GraphQL `statusCheckRollup.state` returns `FAILURE` when `contexts`
+    is selected alongside it and any CheckRun has `conclusion: CANCELLED` (for
+    example from workflow concurrency cancellation), even though querying
+    `statusCheckRollup { state }` alone returns `SUCCESS` and no check failed.
+    """
+    if not checks:
+        return rollup_state
+
+    has_failure = False
+    has_pending = False
+    for check in checks:
+        status = str(check.get("status") or "").upper()
+        conclusion = str(check.get("conclusion") or "").upper()
+        if conclusion in _FAILING_CHECK_CONCLUSIONS or (
+            not conclusion and status in _FAILING_CHECK_CONCLUSIONS
+        ):
+            has_failure = True
+            break
+        if (
+            status in _PENDING_CHECK_STATUSES
+            or conclusion in _PENDING_CHECK_CONCLUSIONS
+            or (status != "COMPLETED" and not conclusion)
+        ):
+            has_pending = True
+
+    if has_failure:
+        return "FAILURE"
+    if has_next_page:
+        return rollup_state
+    if has_pending:
+        return "PENDING"
+    return "SUCCESS"
+
 _REPO_PR_FRAGMENT = """
     nameWithOwner
     pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
@@ -170,7 +220,10 @@ query($owner: String!, $name: String!, $number: Int!) {
             }
             statusCheckRollup {
               state
-              contexts(first: 50) {
+              contexts(first: 100) {
+                pageInfo {
+                  hasNextPage
+                }
                 nodes {
                   __typename
                   ... on CheckRun {
@@ -455,8 +508,9 @@ async def fetch_pr_detail(
 
     if commit_nodes:
         rollup = (commit_nodes[-1].get("commit") or {}).get("statusCheckRollup") or {}
-        checks_state = rollup.get("state")
-        for ctx in (rollup.get("contexts") or {}).get("nodes") or []:
+        contexts_obj = rollup.get("contexts") or {}
+        has_next_page = bool((contexts_obj.get("pageInfo") or {}).get("hasNextPage"))
+        for ctx in contexts_obj.get("nodes") or []:
             if not isinstance(ctx, dict):
                 continue
             if ctx.get("__typename") == "CheckRun":
@@ -477,6 +531,11 @@ async def fetch_pr_detail(
                         "url": ctx.get("targetUrl"),
                     }
                 )
+        checks_state = _derive_checks_state(
+            checks,
+            rollup.get("state"),
+            has_next_page=has_next_page,
+        )
 
     # Unresolved review threads + collect all thread comments for timeline filtering
     unresolved_threads: list[dict[str, Any]] = []

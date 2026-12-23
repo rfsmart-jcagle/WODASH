@@ -224,13 +224,16 @@ function CommitLine({ commit }: { commit: PrCommitSummary }) {
 
 function failingCiFact(detail: PrDetail): ReactNode | null {
   const failing = detail.checks.filter((c) => isFailingCheck(c.conclusion, c.status)).length;
-  const state = (detail.checks_state || "").toUpperCase();
-  if (failing > 0 || state === "FAILURE" || state === "ERROR") {
+  if (failing > 0) {
     return (
       <span className="fact-text fact-text-danger">
-        {failing > 0 ? `${failing} failing CI` : "CI failing"}
+        {`${failing} failing CI`}
       </span>
     );
+  }
+  const state = (detail.checks_state || "").toUpperCase();
+  if (detail.checks.length === 0 && (state === "FAILURE" || state === "ERROR")) {
+    return <span className="fact-text fact-text-danger">CI failing</span>;
   }
   return null;
 }
